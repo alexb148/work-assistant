@@ -8,6 +8,7 @@ import SwiftUI
 /// The Slack part of the menu bar panel.
 struct SlackStatusSection: View {
     @ObservedObject var manager: SlackStatusManager
+    let logMenu: SlackLogMenu
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -25,9 +26,25 @@ struct SlackStatusSection: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
 
-            Button("Set Slack Token…") {
-                SlackTokenPrompt.run(manager: manager)
+            if !manager.hasToken || manager.isRefused {
+                Button("Set Slack Token…") {
+                    SlackTokenPrompt.run(manager: manager)
+                }
             }
+
+            Button {
+                logMenu.open()
+            } label: {
+                HStack {
+                    Text("Slack Status Logs")
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
         }
     }
 
@@ -41,12 +58,16 @@ struct SlackStatusSection: View {
 
 extension SlackStatus {
     /// e.g. "🍽️ Lunch", "🍽️ Lunch · Away", "Active" or "Away".
-    var label: String {
+    var label: String { name + (isBlank ? "" : awaySuffix) }
+
+    /// The label without "· Away", so the menu can shorten a long status without losing it.
+    var name: String {
         guard !isBlank else { return isAway ? "Away" : "Active" }
         let symbol = Self.symbols[emoji]
-        let status = text.isEmpty ? (symbol ?? emoji) : [symbol, text].compactMap { $0 }.joined(separator: " ")
-        return isAway ? "\(status) · Away" : status
+        return text.isEmpty ? (symbol ?? emoji) : [symbol, text].compactMap { $0 }.joined(separator: " ")
     }
+
+    var awaySuffix: String { isAway ? " · Away" : "" }
 
     /// Slack sends emoji as names. Ones not listed here are left out if the status has text.
     private static let symbols: [String: String] = [

@@ -36,7 +36,7 @@ final class SlackStatusManager: ObservableObject {
         didSet { hasToken = token != nil }
     }
     /// True from Slack's first refusal until a check works again, so only the first one notifies.
-    private var isRefused = false {
+    @Published private(set) var isRefused = false {
         didSet {
             guard oldValue, !isRefused else { return }
             UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [Self.refusedNotificationID])
@@ -126,7 +126,8 @@ final class SlackStatusManager: ObservableObject {
         checkTask = nil
     }
 
-    private func check(after delay: Duration = .zero) {
+    /// Does nothing if there's no token or a check is already running.
+    func check(after delay: Duration = .zero) {
         guard let token, checkTask == nil else { return }
         checkTask = Task { [weak self, client] in
             let result: Result<SlackStatus, Error>

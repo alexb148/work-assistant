@@ -56,6 +56,7 @@ All Swift files are in `Work Assistant/Work Assistant/`:
 - **`StatusLog.swift`** — Reads, writes and purges the CSV log. See "The log" below.
 - **`TokenStore.swift`** — Reads and saves the Slack token in the Keychain.
 - **`SlackStatusSection.swift`** — The Slack part of the panel, the token prompt, and how a status is worded.
+- **`SlackLogMenu.swift`** — The "Slack Status Logs" menu: the latest 30 rows, newest first, under day headings, then the Slack actions. It's an AppKit `NSMenu` because SwiftUI menu items can't right-align the times. The panel uses the `.window` style, where hover submenus aren't available, so a row in the panel opens it on click. "~" before a time means the row has a `last_checked` value.
 
 State flows one way: `BreakReminderManager` and `SlackStatusManager` are independent, each the single source of truth for its feature, and the panel reads and writes them directly — there's no separate view model layer.
 

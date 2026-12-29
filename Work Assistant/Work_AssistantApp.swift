@@ -10,6 +10,7 @@ import UserNotifications
 
 final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
     let slackStatusManager = SlackStatusManager()
+    private(set) lazy var slackLogMenu = SlackLogMenu(manager: slackStatusManager)
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
@@ -115,7 +116,7 @@ struct Work_AssistantApp: App {
 
                 Divider()
 
-                SlackStatusSection(manager: appDelegate.slackStatusManager)
+                SlackStatusSection(manager: appDelegate.slackStatusManager, logMenu: appDelegate.slackLogMenu)
 
                 Divider()
 
