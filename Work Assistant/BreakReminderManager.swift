@@ -63,9 +63,14 @@ final class BreakReminderManager: ObservableObject {
         return (0..<7).map { ((first - 1 + $0) % 7) + 1 }
     }
 
-    static func weekdayLabel(_ weekday: Int) -> String {
-        let symbols = Calendar.current.shortWeekdaySymbols
-        return symbols[(weekday - 1) % symbols.count]
+    /// e.g. "M"
+    static func weekdayInitial(_ weekday: Int, calendar: Calendar = .current) -> String {
+        calendar.veryShortStandaloneWeekdaySymbols[weekday - 1]
+    }
+
+    /// e.g. "Monday"
+    static func weekdayName(_ weekday: Int, calendar: Calendar = .current) -> String {
+        calendar.standaloneWeekdaySymbols[weekday - 1]
     }
 
     init() {
@@ -149,12 +154,16 @@ final class BreakReminderManager: ObservableObject {
         lastBusyObservedAt = nil
     }
 
-    /// A human-readable countdown (or status) for display in the menu.
-    func statusText(at date: Date = Date()) -> String {
+    /// Why no break is coming up, for display in the menu. Nil when the countdown is running.
+    func inactiveReason(at date: Date) -> String? {
         guard isEnabled else { return "Reminders off" }
         guard !enabledWeekdays.isEmpty else { return "No days selected" }
         guard isWithinWorkingHours(date) else { return "Outside working hours" }
+        return nil
+    }
 
+    /// The time left until the next break, for display in the menu.
+    func countdownText(at date: Date) -> String {
         let remaining = nextNotificationDate(at: date).timeIntervalSince(date)
         guard remaining > 0 else { return "Due now" }
         return Self.format(remaining)

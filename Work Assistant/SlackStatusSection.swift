@@ -16,8 +16,14 @@ struct SlackStatusSection: View {
                 .foregroundStyle(.secondary)
 
             if let statusText {
-                Text(statusText)
-                    .lineLimit(2)
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    // Not while there's a problem, as the status may be out of date.
+                    if let current = manager.current, manager.problem == nil {
+                        PresenceDot(isAway: current.isAway)
+                    }
+                    Text(statusText)
+                        .lineLimit(2)
+                }
             }
 
             if let problem = manager.problem {
@@ -53,6 +59,20 @@ struct SlackStatusSection: View {
         if let current = manager.current { return current.label }
         guard manager.problem == nil else { return nil }
         return manager.hasToken ? "Waiting for Slack…" : "No Slack token yet"
+    }
+}
+
+/// Green when active, hollow when away. Hidden from VoiceOver, as the text says when it's away.
+private struct PresenceDot: View {
+    let isAway: Bool
+
+    var body: some View {
+        Circle()
+            .strokeBorder(isAway ? AnyShapeStyle(.secondary) : AnyShapeStyle(.green), lineWidth: isAway ? 1.5 : 4)
+            .frame(width: 8, height: 8)
+            // Centres it on the first line of text, rather than sitting it on the baseline.
+            .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 4.5 }
+            .accessibilityHidden(true)
     }
 }
 

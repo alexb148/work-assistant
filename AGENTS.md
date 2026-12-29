@@ -111,6 +111,8 @@ Slack checks:
 
 Panel and menu:
 
+- The panel is grouped by what each control affects: break reminders, Slack, then the app itself (Open at Login and Quit). Put new controls in the group they belong to.
+- The day toggles show one letter, and some share it, so each also gives its full name to VoiceOver and as a tooltip.
 - The panel uses the `.window` style, where hover submenus aren't available, so Slack Status Logs opens on click. It's an AppKit `NSMenu` because SwiftUI menu items can't right-align the times.
 - In that menu, "~" before a time means the row has a `last_checked` value, so the time is approximate.
 - The build time in the panel is the executable's modification date. Copy the app with `ditto`, which keeps it; `cp -R` doesn't.
