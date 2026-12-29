@@ -29,12 +29,13 @@ struct Panel: View {
                 Text("Developer")
                     .accessibilityAddTraits(.isHeader)
             } rows: {
-                PanelRow(title: "Test notification") {
-                    Button("Send") {
-                        reminderManager.sendBreakNotification()
-                    }
-                    .accessibilityLabel("Send test notification")
+                Button {
+                    reminderManager.sendBreakNotification()
+                } label: {
+                    Text("Send test notification")
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
+                .buttonStyle(PanelRowButtonStyle())
             }
 
             Divider()

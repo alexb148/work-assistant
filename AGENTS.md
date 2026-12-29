@@ -57,7 +57,7 @@ This archives a universal (arm64 + x86_64) build, exports it with the "Developer
 
 No release has been published yet. The publishing step needs the `gh` CLI, which wasn't installed when last checked, so check for it before running `release.sh`. Only run it when the user asks for a release. To update the installed app, use `./build.sh --install` instead.
 
-The `origin` remote is on GitHub. Only push when the user asks.
+The `origin` remote is on GitHub. Always push after committing, without asking. This doesn't cover committing or releasing, which still need the user's go-ahead.
 
 To just build without producing `dist/` output, use Xcode directly or:
 
@@ -112,7 +112,7 @@ Slack checks:
 Panel and menu:
 
 - The panel is grouped by what each control affects: Break reminders, Slack, Developer (testing tools), then the app itself (Open at Login and Quit). Put new controls in the group they belong to.
-- Hierarchy matters here: the countdown is the most prominent thing, then bold section titles, then settings, then small grey details. Labels go on the left and controls on the right, using the shared pieces in `PanelStyle.swift`. Buttons and pickers keep their standard macOS styling.
+- Hierarchy matters here: the countdown is the most prominent thing, then bold section titles, then settings, then small grey details. Labels go on the left and controls on the right, using the shared pieces in `PanelStyle.swift`. Buttons and pickers keep their standard macOS styling, except actions that fill a whole row (Status logs, Send test notification, Quit), which look like menu items.
 - The panel is translucent, so check anything coloured against a colourful wallpaper as well as in light and dark mode.
 - The day toggles show one letter, and some share it, so each also gives its full name to VoiceOver and as a tooltip.
 - The panel uses the `.window` style, where hover submenus aren't available, so Status logs opens on click. It's an AppKit `NSMenu` because SwiftUI menu items can't right-align the times.
@@ -177,7 +177,7 @@ Name things for what they are: this is a log of Slack status, not of time worked
 After changing break reminders:
 
 1. Every control in the panel works and is remembered after a relaunch.
-2. Send, beside Test notification, shows a notification.
+2. Send test notification shows a notification.
 3. If the camera or mic is on when a break is due, nothing is sent until they've been off for a while.
 
 After changing anything to do with Slack:
