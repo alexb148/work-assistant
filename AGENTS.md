@@ -4,7 +4,7 @@ This file provides guidance to AI coding agents (Claude Code, and other agents t
 
 ## What this is
 
-"Work Assistant" is a macOS menu bar app (SwiftUI, `MenuBarExtra`) that reminds the user to take breaks on a timer, but skips reminders while the camera or microphone is active (e.g. mid-call) and holds off until they've been clear for a minute. It also checks the user's own Slack status and active/away state once a minute. No Dock icon — it runs as an accessory app (`NSApp.setActivationPolicy(.accessory)`).
+"Work Assistant" is a macOS menu bar app (SwiftUI, `MenuBarExtra`) that reminds the user to take breaks on a timer, but skips reminders while the camera or microphone is active (e.g. mid-call) and holds off until they've been clear for a minute. It also checks the user's own Slack status and active/away state once a minute, and logs each change to a CSV file. No Dock icon — it runs as an accessory app (`NSApp.setActivationPolicy(.accessory)`).
 
 ## Commands
 
@@ -53,6 +53,7 @@ All Swift files are in `Work Assistant/Work Assistant/`:
 - **`SystemActivityMonitor.swift`** — Low-level Core Audio / CoreMediaIO calls (`kAudioDevicePropertyDeviceIsRunningSomewhere`, `kCMIODevicePropertyDeviceIsRunningSomewhere`) to detect mic/camera use at the hardware level. Deliberately does *not* capture audio/video and does not require mic/camera permission — this distinction matters if extending this file.
 - **`SlackStatusManager.swift`** — Polls Slack every 60s (`@MainActor`, `ObservableObject`) and publishes the current status and any problem. Owned by `AppDelegate` and started in `applicationDidFinishLaunching`, so it runs without the panel being opened. Runs all day: the "Enabled" switch and working hours only affect break reminders. Stops on sleep and checks straight away on wake.
 - **`SlackClient.swift`** — Makes the two requests below. A check only counts if both succeed. Separates "Slack refused" (`rejected`) from "try again later" (`unreachable`).
+- **`StatusLog.swift`** — Reads, writes and purges the CSV log. See "The log" below.
 - **`TokenStore.swift`** — Reads and saves the Slack token in the Keychain.
 - **`SlackStatusSection.swift`** — The Slack part of the panel, the token prompt, and how a status is worded.
 
@@ -65,4 +66,35 @@ State flows one way: `BreakReminderManager` and `SlackStatusManager` are indepen
 - Slack marks a user away after 10 minutes without activity.
 - The token (`xoxp-…`) is stored in the login Keychain as service `Work Assistant`, account `slack-user-token`. Never put it in a file, a log or the repo. Slack token rotation must stay off, as the app doesn't renew tokens.
 - Debug builds save the `SLACK_TOKEN` environment variable to the Keychain at launch if it's set, which avoids the prompt during development.
-- The sandbox is on. Network access comes from `ENABLE_OUTGOING_NETWORK_CONNECTIONS` in the project file.
+- The sandbox is on. Network access comes from `ENABLE_OUTGOING_NETWORK_CONNECTIONS` in the project file. `Work_Assistant.entitlements` adds access to `~/.work-assistant/` only, using a temporary exception, which is fine outside the Mac App Store.
+
+## The log
+
+`~/.work-assistant/slack-status-log.csv`:
+
+```csv
+time,presence,emoji,text,last_checked
+2026-12-29T13:02:10Z,active,":knife_fork_plate:","Lunch",
+2026-12-29T14:01:12Z,active,"","",
+2026-12-30T09:00:05Z,active,":calendar:","In a meeting",2026-12-29T17:31:40Z
+```
+
+Writing it:
+
+- One row per change, never a repeat of the newest row, including across restarts, sleep and outages. Failed checks write nothing.
+- If a write fails, the change isn't counted as recorded and the next check tries again.
+- Rows from before the last 7 full days are purged at launch and when the date changes. The newest row always stays, whatever its age, because the next check is compared with it.
+- The app keeps the log in memory and replaces the whole file on each write, so edits made while it's running are lost. Debug and release builds use the same log, so don't run two copies at once.
+- If the file has lines it can't read at launch, it first copies the file to `slack-status-log.unreadable.csv`, then carries on with the rest. That copy isn't purged, and a later one replaces it.
+
+Reading it (other tools do, so don't change the format or location casually):
+
+- Each row is the full state from `time` until the next row. Empty `emoji` and `text` means no status is set.
+- `presence` is `active` or `away`.
+- `emoji` is Slack's name (e.g. `:calendar:`), not the character. `emoji` and `text` are always quoted, with quotes doubled. Line breaks in `text` become spaces.
+- `last_checked` is filled in only when more than 150 seconds passed since the last successful check (asleep, quit, offline, token refused, or the log couldn't be written). The change happened somewhere between `last_checked` and `time`.
+- A gap is only visible if the status changed across it. If it was the same afterwards, nothing is written, so a row doesn't prove the status held the whole time until the next one.
+- Don't assume a status lasted overnight, even if the next row isn't until morning.
+- Times are ISO 8601 with a UTC offset, or `Z`. Every row is rewritten in the Mac's current time zone, so compare instants, not clock times.
+
+Name things for what they are: this is a log of Slack status, not of time worked or meetings.

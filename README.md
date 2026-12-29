@@ -16,14 +16,14 @@ Work Assistant checks whether your camera or microphone is in use, and stays sil
 - **Working hours only** — set a start and end time, and pick the days it applies to
 - **Meeting-aware** — silent while your camera or mic is live
 - **Out of the way** — no Dock icon, no window, just a menu bar icon and a countdown to your next break
-- **Your Slack status at a glance** — see what Slack is showing for you, including active or away
+- **Your Slack status, remembered** — see what Slack is showing for you, and keep a week's log of every change, including active and away
 - **Starts with your Mac** — one toggle, and you never think about it again
 
 ## Private by design
 
 Work Assistant doesn't ask for camera or microphone permission, and it never could listen or watch even if it wanted to — it only asks macOS whether those devices are switched on. There is no analytics and no telemetry.
 
-The only thing it ever connects to is Slack, and only if you give it a token. It reads your own status and whether you're active or away. It can't read your messages or post anything, and your token is kept in your Mac's Keychain.
+The only thing it ever connects to is Slack, and only if you give it a token. It reads your own status and whether you're active or away. It can't read your messages or post anything, and your token is kept in your Mac's Keychain. The log stays on your Mac, in `~/.work-assistant`, and older entries are cleared after a week, though your latest status is always kept.
 
 ## Install
 

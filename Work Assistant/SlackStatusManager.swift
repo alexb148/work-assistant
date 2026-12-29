@@ -6,7 +6,7 @@
 import AppKit
 import Combine
 
-/// Checks Slack once a minute, all day, whenever a token is set and the Mac is awake.
+/// Checks Slack once a minute, all day, whenever a token is set and the Mac is awake, and logs each change.
 @MainActor
 final class SlackStatusManager: ObservableObject {
 
@@ -16,9 +16,18 @@ final class SlackStatusManager: ObservableObject {
     @Published private(set) var problem: String?
     @Published private(set) var hasToken = false
 
+    let log = StatusLog()
+
     private static let pollInterval: TimeInterval = 60
+    /// About two missed checks. A change found after longer than this has only an approximate time.
+    private static let gapThreshold: TimeInterval = 150
+    private static let lastCheckedKey = "slackLastCheckedAt"
 
     private let client = SlackClient()
+    /// When Slack was last checked and any change safely logged. Saved, so gaps are spotted after a quit or crash.
+    private(set) var lastChecked = UserDefaults.standard.object(forKey: lastCheckedKey) as? Date {
+        didSet { UserDefaults.standard.set(lastChecked, forKey: Self.lastCheckedKey) }
+    }
     private var token: String? {
         didSet { hasToken = token != nil }
     }
@@ -36,6 +45,12 @@ final class SlackStatusManager: ObservableObject {
         workspace.publisher(for: NSWorkspace.didWakeNotification)
             .sink { [weak self] _ in self?.startPolling() }
             .store(in: &observers)
+        // Also arrives after waking if the date changed during sleep.
+        NotificationCenter.default.publisher(for: .NSCalendarDayChanged)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.purgeLog() }
+            .store(in: &observers)
+        purgeLog()
 
         #if DEBUG
         // Lets a development build be given a token from the command line, without the prompt.
@@ -119,12 +134,33 @@ final class SlackStatusManager: ObservableObject {
         switch result {
         case .success(let status):
             current = status
-            problem = nil
+            record(status)
         case .failure(SlackError.rejected(let reason)):
             current = nil   // it can't be refreshed, so don't show it as if it were up to date
             problem = "Slack refused the request: \(reason)"
         case .failure:
             problem = "Can't reach Slack. Will keep trying."
+        }
+    }
+
+    private func record(_ status: SlackStatus) {
+        let now = Date()
+        let gapStart = lastChecked.flatMap { now.timeIntervalSince($0) > Self.gapThreshold ? $0 : nil }
+        do {
+            try log.record(status, at: now, lastChecked: gapStart)
+            lastChecked = now
+            problem = nil
+        } catch {
+            print("Failed to update the Slack status log: \(error)")
+            problem = "Couldn't update the log: \(error.localizedDescription)"
+        }
+    }
+
+    private func purgeLog() {
+        do {
+            try log.purge()
+        } catch {
+            print("Failed to purge the Slack status log: \(error)")
         }
     }
 }
