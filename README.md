@@ -27,7 +27,7 @@ The only thing it ever connects to is Slack, and only if you give it a token. It
 
 ## Install
 
-Build it with `./build.sh` (you'll need Xcode), drag the app from `dist/` to your Applications folder, and open it.
+Run `./build.sh --install` (you'll need Xcode). It builds the app, puts it in your Applications folder and opens it. Run it again any time to update.
 
 Requires macOS 15.7 or later.
 

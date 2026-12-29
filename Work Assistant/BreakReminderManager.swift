@@ -40,10 +40,9 @@ final class BreakReminderManager: ObservableObject {
     }
 
     private var timer: Timer?
-    private let appLaunchDate = Date()
 
-    /// The countdown resets to "now" only when a notification is actually sent.
-    private var anchorDate: Date
+    /// When the last notification was sent or the timer was reset. Starts at launch.
+    private var anchorDate = Date()
 
     /// Set once a notification becomes due; tracks the most recent moment the
     /// camera/mic were seen active so we can require a clear minute before sending.
@@ -73,8 +72,7 @@ final class BreakReminderManager: ObservableObject {
         let defaults = UserDefaults.standard
         self.isEnabled = defaults.object(forKey: Keys.isEnabled) as? Bool ?? true
         self.intervalMinutes = defaults.object(forKey: Keys.intervalMinutes) as? Int ?? 60
-        let startMinutesOfDay = defaults.object(forKey: Keys.startMinutesOfDay) as? Int ?? 9 * 60
-        self.startMinutesOfDay = startMinutesOfDay
+        self.startMinutesOfDay = defaults.object(forKey: Keys.startMinutesOfDay) as? Int ?? 9 * 60
         self.endMinutesOfDay = defaults.object(forKey: Keys.endMinutesOfDay) as? Int ?? 17 * 60
         self.isSoundEnabled = defaults.object(forKey: Keys.isSoundEnabled) as? Bool ?? true
         // Default to Monday-Friday, matching the previous hard-coded behaviour.
@@ -85,20 +83,26 @@ final class BreakReminderManager: ObservableObject {
         }
         self.launchAtLogin = Self.isRegisteredAsLoginItem()
 
-        // Anchor the first countdown to whichever is more recent: app launch,
-        // or the start of today's working window. This means a fresh launch
-        // mid-day counts from "now", while an app left running since before
-        // the window opened aligns to the window's start instead of firing
-        // an overdue notification the instant the window begins.
-        self.anchorDate = max(appLaunchDate, Self.mostRecentStartOccurrence(before: appLaunchDate, startMinutesOfDay: startMinutesOfDay))
-
         requestAuthorization()
         startTimer()
     }
 
     /// When the next break notification is due, based on the current anchor and interval.
-    var nextNotificationDate: Date {
-        anchorDate.addingTimeInterval(Double(intervalMinutes * 60))
+    func nextNotificationDate(at date: Date) -> Date {
+        Self.countdownStart(anchor: anchorDate, startMinutesOfDay: startMinutesOfDay, at: date)
+            .addingTimeInterval(Double(intervalMinutes * 60))
+    }
+
+    /// Whichever is later: the anchor, or the start of the day's working window. This means a fresh
+    /// launch mid-day counts from "now", while an app left running since before the window opened
+    /// counts from the window's start instead of being overdue the instant it begins.
+    static func countdownStart(
+        anchor: Date, startMinutesOfDay: Int, at date: Date, calendar: Calendar = .current
+    ) -> Date {
+        let windowStart = calendar.date(
+            bySettingHour: startMinutesOfDay / 60, minute: startMinutesOfDay % 60, second: 0, of: date
+        )
+        return max(anchor, windowStart ?? anchor)
     }
 
     func toggleWeekday(_ weekday: Int, isOn: Bool) {
@@ -151,7 +155,7 @@ final class BreakReminderManager: ObservableObject {
         guard !enabledWeekdays.isEmpty else { return "No days selected" }
         guard isWithinWorkingHours(date) else { return "Outside working hours" }
 
-        let remaining = nextNotificationDate.timeIntervalSince(date)
+        let remaining = nextNotificationDate(at: date).timeIntervalSince(date)
         guard remaining > 0 else { return "Due now" }
         return Self.format(remaining)
     }
@@ -191,8 +195,7 @@ final class BreakReminderManager: ObservableObject {
             return
         }
 
-        let dueDate = anchorDate.addingTimeInterval(Double(intervalMinutes * 60))
-        guard now >= dueDate else { return }
+        guard now >= nextNotificationDate(at: now) else { return }
 
         guard !SystemActivityMonitor.isCameraOrMicrophoneInUse() else {
             lastBusyObservedAt = now
@@ -222,14 +225,6 @@ final class BreakReminderManager: ObservableObject {
     private static func minutesOfDay(for date: Date, calendar: Calendar) -> Int {
         let components = calendar.dateComponents([.hour, .minute], from: date)
         return (components.hour ?? 0) * 60 + (components.minute ?? 0)
-    }
-
-    /// The most recent past moment the working window started: today's start time
-    /// if it has already passed, otherwise yesterday's.
-    private static func mostRecentStartOccurrence(before date: Date, startMinutesOfDay: Int) -> Date {
-        let calendar = Calendar.current
-        let todayStart = calendar.startOfDay(for: date).addingTimeInterval(Double(startMinutesOfDay * 60))
-        return todayStart <= date ? todayStart : todayStart.addingTimeInterval(-24 * 60 * 60)
     }
 
     func sendBreakNotification() {

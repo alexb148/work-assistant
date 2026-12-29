@@ -25,14 +25,20 @@ enum SlackError: Error {
 
 /// Reads the token owner's own status and presence. Never asks about anyone else.
 struct SlackClient {
-    private let session: URLSession = {
+    private let session: URLSession
+
+    init(session: URLSession = Self.makeSession()) {
+        self.session = session
+    }
+
+    private static func makeSession() -> URLSession {
         let config = URLSessionConfiguration.ephemeral
         config.timeoutIntervalForRequest = 15
         config.timeoutIntervalForResource = 30
         config.urlCache = nil
         config.httpShouldSetCookies = false
         return URLSession(configuration: config)
-    }()
+    }
 
     /// Slack errors that are temporary faults on its side rather than a problem with the token.
     private static let temporaryErrors: Set<String> = [

@@ -47,7 +47,7 @@ final class SlackLogMenu: NSObject {
         addEntries(to: menu)
         menu.addItem(.separator())
 
-        if let lastChecked = manager.lastChecked {
+        if let lastChecked = manager.log.lastChecked {
             let day = Calendar.current.isDateInToday(lastChecked) ? "" : Self.dayLabel(lastChecked).replacingOccurrences(of: "Yesterday", with: "yesterday") + " "
             let item = NSMenuItem(title: "Last checked \(day)\(Self.timeFormatter.string(from: lastChecked))", action: nil, keyEquivalent: "")
             item.isEnabled = false

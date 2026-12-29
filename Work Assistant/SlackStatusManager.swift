@@ -17,21 +17,14 @@ final class SlackStatusManager: ObservableObject {
     @Published private(set) var problem: String?
     @Published private(set) var hasToken = false
 
-    let log = StatusLog()
+    let log: StatusLog
 
     private static let pollInterval: TimeInterval = 60
-    /// About two missed checks. A change found after longer than this has only an approximate time.
-    private static let gapThreshold: TimeInterval = 150
     /// Gives the network time to reconnect after waking.
     private static let wakeDelay: Duration = .seconds(5)
-    private static let refusedNotificationID = "slack-refused"
-    private static let lastCheckedKey = "slackLastCheckedAt"
 
     private let client = SlackClient()
-    /// When Slack was last checked and any change safely logged. Saved, so gaps are spotted after a quit or crash.
-    private(set) var lastChecked = UserDefaults.standard.object(forKey: lastCheckedKey) as? Date {
-        didSet { UserDefaults.standard.set(lastChecked, forKey: Self.lastCheckedKey) }
-    }
+    private let refusedNotification: RefusedNotification
     private var token: String? {
         didSet { hasToken = token != nil }
     }
@@ -39,13 +32,19 @@ final class SlackStatusManager: ObservableObject {
     @Published private(set) var isRefused = false {
         didSet {
             guard oldValue, !isRefused else { return }
-            UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [Self.refusedNotificationID])
+            refusedNotification.remove()
         }
     }
     private var timer: Timer?
     private var checkTask: Task<Void, Never>?
     private var activity: NSObjectProtocol?
     private var observers: Set<AnyCancellable> = []
+
+    /// Tests pass their own log and notification. The app uses the real ones.
+    init(log: StatusLog? = nil, refusedNotification: RefusedNotification? = nil) {
+        self.log = log ?? StatusLog()
+        self.refusedNotification = refusedNotification ?? .live
+    }
 
     /// Called once at app launch, so tracking doesn't wait for the panel to be opened.
     func start() {
@@ -144,7 +143,7 @@ final class SlackStatusManager: ObservableObject {
         }
     }
 
-    private func handle(_ result: Result<SlackStatus, Error>) {
+    func handle(_ result: Result<SlackStatus, Error>) {
         switch result {
         case .success(let status):
             current = status
@@ -153,7 +152,7 @@ final class SlackStatusManager: ObservableObject {
         case .failure(SlackError.rejected(let reason)):
             current = nil   // it can't be refreshed, so don't show it as if it were up to date
             problem = "Slack refused the request: \(reason)"
-            if !isRefused { sendRefusedNotification(reason: reason) }
+            if !isRefused { refusedNotification.send(reason) }
             isRefused = true
         case .failure:
             problem = "Can't reach Slack. Will keep trying."
@@ -161,29 +160,12 @@ final class SlackStatusManager: ObservableObject {
     }
 
     private func record(_ status: SlackStatus) {
-        let now = Date()
-        let gapStart = lastChecked.flatMap { now.timeIntervalSince($0) > Self.gapThreshold ? $0 : nil }
         do {
-            try log.record(status, at: now, lastChecked: gapStart)
-            lastChecked = now
+            try log.record(status, at: Date())
             problem = nil
         } catch {
             print("Failed to update the Slack status log: \(error)")
             problem = "Couldn't update the log: \(error.localizedDescription)"
-        }
-    }
-
-    /// Without this, logging could stop for days before anyone opened the panel.
-    private func sendRefusedNotification(reason: String) {
-        let content = UNMutableNotificationContent()
-        content.title = "Slack status logging has stopped"
-        content.body = "Slack refused the request (\(reason)). You may need to set a new token from the Work Assistant menu."
-
-        let request = UNNotificationRequest(identifier: Self.refusedNotificationID, content: content, trigger: nil)
-        UNUserNotificationCenter.current().add(request) { error in
-            if let error {
-                print("Failed to schedule notification: \(error)")
-            }
         }
     }
 
@@ -194,4 +176,31 @@ final class SlackStatusManager: ObservableObject {
             print("Failed to purge the Slack status log: \(error)")
         }
     }
+}
+
+/// Tells the user when Slack starts refusing requests. Without it, logging could stop for days
+/// before anyone opened the panel. Replaceable, so tests don't send real notifications.
+struct RefusedNotification {
+    var send: (_ reason: String) -> Void
+    var remove: () -> Void
+
+    private static let identifier = "slack-refused"
+
+    static let live = RefusedNotification(
+        send: { reason in
+            let content = UNMutableNotificationContent()
+            content.title = "Slack status logging has stopped"
+            content.body = "Slack refused the request (\(reason)). You may need to set a new token from the Work Assistant menu."
+
+            let request = UNNotificationRequest(identifier: identifier, content: content, trigger: nil)
+            UNUserNotificationCenter.current().add(request) { error in
+                if let error {
+                    print("Failed to schedule notification: \(error)")
+                }
+            }
+        },
+        remove: {
+            UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [identifier])
+        }
+    )
 }

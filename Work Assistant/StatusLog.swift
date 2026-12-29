@@ -24,8 +24,15 @@ final class StatusLog {
 
     private static let header = "time,presence,emoji,text,last_checked"
     private static let daysKept = 7
+    /// About two missed checks. A change found after longer than this has only an approximate time.
+    private static let gapThreshold: TimeInterval = 150
 
     let file: URL
+    private let lastCheckedFile: URL
+
+    /// When Slack was last checked and any change safely logged. Kept in a file, so gaps are spotted
+    /// after a quit or crash, and other tools can tell "no changes" from "the app wasn't running".
+    private(set) var lastChecked: Date?
 
     /// Oldest first. Nil until the file has been read, so an unreadable log is never overwritten.
     private var loaded: [LogEntry]?
@@ -33,16 +40,25 @@ final class StatusLog {
 
     init(file: URL = StatusLog.defaultFile) {
         self.file = file
+        lastCheckedFile = file.deletingLastPathComponent().appendingPathComponent("last-checked.txt")
+        lastChecked = (try? String(contentsOf: lastCheckedFile, encoding: .utf8))
+            .flatMap { Self.dateFormatter.date(from: $0.trimmingCharacters(in: .whitespacesAndNewlines)) }
     }
 
-    /// Adds a row if the status differs from the newest one. If this throws, nothing was
-    /// recorded, so the same change is picked up again by the next check.
-    func record(_ status: SlackStatus, at date: Date, lastChecked: Date?) throws {
+    /// Notes a successful check, adding a row if the status differs from the newest one. If this
+    /// throws, the check doesn't count, so any change that wasn't saved is picked up by the next one.
+    func record(_ status: SlackStatus, at date: Date) throws {
         let entries = try load()
         // The file keeps one row per line, so compare what would be stored.
         let status = SlackStatus(isAway: status.isAway, emoji: status.emoji, text: Self.singleLine(status.text))
-        guard entries.last?.status != status else { return }
-        try save(entries + [LogEntry(date: date, status: status, lastChecked: lastChecked)])
+        if entries.last?.status != status {
+            // The newest row was a check too, in case the last check time is missing or out of date.
+            let previousCheck = entries.last.map { max(lastChecked ?? $0.date, $0.date) }
+            let gapStart = previousCheck.flatMap { date.timeIntervalSince($0) > Self.gapThreshold ? $0 : nil }
+            try save(entries + [LogEntry(date: date, status: status, lastChecked: gapStart)])
+        }
+        try write(Self.dateFormatter.string(from: date), to: lastCheckedFile)
+        lastChecked = date
     }
 
     /// Removes rows from before the last 7 full days. The newest row always stays: it's what the
@@ -80,14 +96,18 @@ final class StatusLog {
         try Data(contentsOf: file).write(to: copy, options: .atomic)
     }
 
-    /// Replaces the file in one step, so it can never be left half written.
     private func save(_ entries: [LogEntry]) throws {
+        let lines = [Self.header] + entries.map { Self.format($0) }
+        try write(lines.joined(separator: "\n"), to: file)
+        loaded = entries
+    }
+
+    /// Replaces the file in one step, so it can never be left half written.
+    private func write(_ text: String, to file: URL) throws {
         try FileManager.default.createDirectory(
             at: file.deletingLastPathComponent(), withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700]
         )
-        let lines = [Self.header] + entries.map { Self.format($0) }
-        try Data((lines.joined(separator: "\n") + "\n").utf8).write(to: file, options: .atomic)
-        loaded = entries
+        try Data((text + "\n").utf8).write(to: file, options: .atomic)
     }
 
     // MARK: - CSV
