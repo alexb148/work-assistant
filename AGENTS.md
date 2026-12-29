@@ -55,7 +55,7 @@ Cut a release (build, sign, notarize, publish to GitHub):
 
 This archives a universal (arm64 + x86_64) build, exports it with the "Developer ID Application: Alex Bimpson (5F33C6VZRX)" identity, packages it as a signed DMG in `dist/`, notarizes and staples it via `notarytool`, then tags the commit and creates the GitHub release with `gh`. It requires two one-time setup steps documented in the script header: a `work-assistant-notary` keychain credential profile, and an authenticated `gh` CLI. It releases the project's current version, so raise that and commit first. It stops if there are uncommitted changes, or if that version is already tagged on another commit.
 
-No release has been published yet. The publishing step needs the `gh` CLI, which wasn't installed when last checked, so check for it before running `release.sh`. Only run it when the user asks for a release. To update the installed app, use `./build.sh --install` instead.
+No release has been published yet. When last checked, neither setup step had been done, so check both before running `release.sh`: without the credential it only fails after the whole build. Only run it when the user asks for a release. To update the installed app, use `./build.sh --install` instead.
 
 The `origin` remote is on GitHub. Always push after committing, without asking. This doesn't cover committing or releasing, which still need the user's go-ahead.
 
@@ -80,7 +80,7 @@ Docs, tests and refactors don't need a new version, and neither does rebuilding.
 Run `./test.sh` after any change to the Swift code, and add or update tests for new behaviour. They use Swift Testing and take a few seconds once built.
 
 - Test files are in `Work AssistantTests/`. New files there are picked up automatically.
-- The tests don't launch the app. The app's source files are compiled straight into the test target, except `Work_AssistantApp.swift`. **A new source file that tests need must be added to the test target** (in Xcode's File Inspector, or `membershipExceptions` in the project file).
+- The tests don't launch the app. The app's source files are compiled straight into the test target, except `Work_AssistantApp.swift`, `Panel.swift`, `BreakReminderSection.swift` and `WindowVisibility.swift`. **A new source file that tests need must be added to the test target** (in Xcode's File Inspector, or `membershipExceptions` in the project file).
 - They never touch the real log, token, Slack account or notifications. Keep it that way: use `TemporaryLog` for a log, `StubProtocol` for Slack's answers, and pass `SlackStatusManager` its own `RefusedNotification`. For break reminders use `TestReminders`, which has its own settings, clock, camera and mic state, and notification.
 - Not covered: the panel itself, camera and mic detection, the Keychain, Open at Login, sleep and wake, and the timers that run the checks. See "Manual checks" below.
 
@@ -178,6 +178,7 @@ Name things for what they are: this is a log of Slack status, not of time worked
 - An automatic "away" starts about 10 minutes after the user actually stopped, because of Slack's own delay.
 - Nothing is recorded while the Mac is asleep or the app isn't running, only the state found afterwards.
 - One Slack account only.
+- If macOS blocks the app's notifications, the countdown still runs and nothing warns the user. They chose to leave this.
 
 ## Manual checks
 
@@ -186,6 +187,11 @@ After changing break reminders:
 1. Every control in the panel works and is remembered after a relaunch.
 2. Send test notification shows a notification. A second one alerts again and replaces the first.
 3. If the camera or mic is on when a break is due, nothing is sent until they've been off for a while.
+
+After changing the panel:
+
+1. It looks right in light and dark mode, and in each state (off, outside working hours, a break due, a Slack problem, no token).
+2. Once it has been opened and closed, the app's CPU time (`ps -o time= -p <pid>`) barely moves over 20 seconds. The panel also closes by itself when another app takes focus, so in a scripted check, make sure it's open before clicking the icon to close it.
 
 After changing anything to do with Slack:
 
