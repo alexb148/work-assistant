@@ -12,24 +12,24 @@ import ServiceManagement
 final class BreakReminderManager: ObservableObject {
 
     @Published var isEnabled: Bool {
-        didSet { UserDefaults.standard.set(isEnabled, forKey: Keys.isEnabled) }
+        didSet { defaults.set(isEnabled, forKey: Keys.isEnabled) }
     }
     @Published var intervalMinutes: Int {
-        didSet { UserDefaults.standard.set(intervalMinutes, forKey: Keys.intervalMinutes) }
+        didSet { defaults.set(intervalMinutes, forKey: Keys.intervalMinutes) }
     }
     /// Minutes since midnight, in 30-minute steps (e.g. 9:30am = 570).
     @Published var startMinutesOfDay: Int {
-        didSet { UserDefaults.standard.set(startMinutesOfDay, forKey: Keys.startMinutesOfDay) }
+        didSet { defaults.set(startMinutesOfDay, forKey: Keys.startMinutesOfDay) }
     }
     @Published var endMinutesOfDay: Int {
-        didSet { UserDefaults.standard.set(endMinutesOfDay, forKey: Keys.endMinutesOfDay) }
+        didSet { defaults.set(endMinutesOfDay, forKey: Keys.endMinutesOfDay) }
     }
     @Published var isSoundEnabled: Bool {
-        didSet { UserDefaults.standard.set(isSoundEnabled, forKey: Keys.isSoundEnabled) }
+        didSet { defaults.set(isSoundEnabled, forKey: Keys.isSoundEnabled) }
     }
     /// Weekdays reminders may fire on, as `Calendar` weekday numbers (1 = Sunday ... 7 = Saturday).
     @Published var enabledWeekdays: Set<Int> {
-        didSet { UserDefaults.standard.set(Array(enabledWeekdays).sorted(), forKey: Keys.enabledWeekdays) }
+        didSet { defaults.set(Array(enabledWeekdays).sorted(), forKey: Keys.enabledWeekdays) }
     }
     /// Mirrors the app's registration as a macOS login item (System Settings > General > Login Items).
     @Published var launchAtLogin: Bool {
@@ -39,10 +39,13 @@ final class BreakReminderManager: ObservableObject {
         }
     }
 
+    private let defaults: UserDefaults
+    private let isCameraOrMicrophoneInUse: @MainActor () -> Bool
+    private let notify: @MainActor (_ hasSound: Bool) -> Void
     private var timer: Timer?
 
     /// When the last notification was sent or the timer was reset. Starts at launch.
-    private var anchorDate = Date()
+    private var anchorDate: Date
 
     /// Set once a notification becomes due; tracks the most recent moment the
     /// camera/mic were seen active so we can require a clear minute before sending.
@@ -73,8 +76,17 @@ final class BreakReminderManager: ObservableObject {
         calendar.standaloneWeekdaySymbols[weekday - 1]
     }
 
-    init() {
-        let defaults = UserDefaults.standard
+    /// Tests pass their own settings, launch time, camera and mic state, and notification. The app uses the real ones.
+    init(
+        defaults: UserDefaults = .standard,
+        launchedAt: Date = Date(),
+        isCameraOrMicrophoneInUse: @escaping @MainActor () -> Bool = SystemActivityMonitor.isCameraOrMicrophoneInUse,
+        notify: @escaping @MainActor (_ hasSound: Bool) -> Void = BreakReminderManager.sendNotification
+    ) {
+        self.defaults = defaults
+        self.anchorDate = launchedAt
+        self.isCameraOrMicrophoneInUse = isCameraOrMicrophoneInUse
+        self.notify = notify
         self.isEnabled = defaults.object(forKey: Keys.isEnabled) as? Bool ?? true
         self.intervalMinutes = defaults.object(forKey: Keys.intervalMinutes) as? Int ?? 60
         self.startMinutesOfDay = defaults.object(forKey: Keys.startMinutesOfDay) as? Int ?? 9 * 60
@@ -87,7 +99,10 @@ final class BreakReminderManager: ObservableObject {
             self.enabledWeekdays = Set(2...6)
         }
         self.launchAtLogin = Self.isRegisteredAsLoginItem()
+    }
 
+    /// Called once at app launch.
+    func start() {
         requestAuthorization()
         startTimer()
     }
@@ -149,8 +164,8 @@ final class BreakReminderManager: ObservableObject {
     }
 
     /// Restarts the countdown from now, as if a notification had just been sent.
-    func resetTimer() {
-        anchorDate = Date()
+    func resetTimer(at date: Date = Date()) {
+        anchorDate = date
         lastBusyObservedAt = nil
     }
 
@@ -179,7 +194,7 @@ final class BreakReminderManager: ObservableObject {
         return String(format: "%d:%02d", minutes, seconds)
     }
 
-    func requestAuthorization() {
+    private func requestAuthorization() {
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { granted, error in
             if let error {
                 logProblem("Notification authorization error: \(error)")
@@ -191,13 +206,13 @@ final class BreakReminderManager: ObservableObject {
         timer?.invalidate()
         timer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
-                self?.tick()
+                self?.tick(at: Date())
             }
         }
     }
 
-    private func tick() {
-        let now = Date()
+    /// Sends a reminder if one is due. Runs every 30 seconds.
+    func tick(at now: Date) {
         guard isEnabled, isWithinWorkingHours(now) else {
             lastBusyObservedAt = nil
             return
@@ -205,7 +220,7 @@ final class BreakReminderManager: ObservableObject {
 
         guard now >= nextNotificationDate(at: now) else { return }
 
-        guard !SystemActivityMonitor.isCameraOrMicrophoneInUse() else {
+        guard !isCameraOrMicrophoneInUse() else {
             lastBusyObservedAt = now
             return
         }
@@ -236,10 +251,14 @@ final class BreakReminderManager: ObservableObject {
     }
 
     func sendBreakNotification() {
+        notify(isSoundEnabled)
+    }
+
+    private static func sendNotification(hasSound: Bool) {
         let content = UNMutableNotificationContent()
         content.title = "Time for a break"
         content.body = "You've been at it a while — stand up, stretch, look away from the screen."
-        content.sound = isSoundEnabled ? .default : nil
+        content.sound = hasSound ? .default : nil
 
         let request = UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil)
         UNUserNotificationCenter.current().add(request) { error in

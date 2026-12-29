@@ -81,8 +81,8 @@ Run `./test.sh` after any change to the Swift code, and add or update tests for 
 
 - Test files are in `Work AssistantTests/`. New files there are picked up automatically.
 - The tests don't launch the app. The app's source files are compiled straight into the test target, except `Work_AssistantApp.swift`. **A new source file that tests need must be added to the test target** (in Xcode's File Inspector, or `membershipExceptions` in the project file).
-- They never touch the real log, token, Slack account or notifications. Keep it that way: use `TemporaryLog` for a log, `StubProtocol` for Slack's answers, and pass `SlackStatusManager` its own `RefusedNotification`.
-- Not covered: the panel itself, when a break reminder actually fires (working hours, waiting for a call to end, Reset; only the countdown's start time is tested), camera and mic detection, the Keychain, sleep and wake, and the polling timer. See "Manual checks" below.
+- They never touch the real log, token, Slack account or notifications. Keep it that way: use `TemporaryLog` for a log, `StubProtocol` for Slack's answers, and pass `SlackStatusManager` its own `RefusedNotification`. For break reminders use `TestReminders`, which has its own settings, clock, camera and mic state, and notification.
+- Not covered: the panel itself, camera and mic detection, the Keychain, Open at Login, sleep and wake, and the timers that run the checks. See "Manual checks" below.
 
 ## Documentation
 

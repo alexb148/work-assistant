@@ -9,12 +9,14 @@ import SwiftUI
 import UserNotifications
 
 final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
+    let reminderManager = BreakReminderManager()
     let slackStatusManager = SlackStatusManager()
     private(set) lazy var slackLogMenu = SlackLogMenu(manager: slackStatusManager)
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
         UNUserNotificationCenter.current().delegate = self
+        reminderManager.start()
         slackStatusManager.start()
     }
 
@@ -30,12 +32,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 @main
 struct Work_AssistantApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
-    @StateObject private var reminderManager = BreakReminderManager()
 
     var body: some Scene {
         MenuBarExtra("Work Assistant", systemImage: "cup.and.saucer.fill") {
             Panel(
-                reminderManager: reminderManager,
+                reminderManager: appDelegate.reminderManager,
                 slackStatusManager: appDelegate.slackStatusManager,
                 slackLogMenu: appDelegate.slackLogMenu
             )
