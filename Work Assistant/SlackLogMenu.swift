@@ -5,7 +5,7 @@
 
 import AppKit
 
-/// The "Slack Status Logs" menu. AppKit rather than SwiftUI, because SwiftUI menu items
+/// The "Status logs" menu. AppKit rather than SwiftUI, because SwiftUI menu items
 /// can't align text to the right.
 final class SlackLogMenu: NSObject {
     private static let maxEntries = 30

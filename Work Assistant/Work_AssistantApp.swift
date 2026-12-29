@@ -34,37 +34,11 @@ struct Work_AssistantApp: App {
 
     var body: some Scene {
         MenuBarExtra("Break", systemImage: "cup.and.saucer.fill") {
-
-            VStack(alignment: .leading, spacing: 10) {
-
-                AppHeader()
-
-                Divider()
-
-                BreakReminderSection(manager: reminderManager)
-
-                Divider()
-
-                SlackStatusSection(manager: appDelegate.slackStatusManager, logMenu: appDelegate.slackLogMenu)
-
-                Divider()
-
-                HStack {
-                    Toggle("Open at Login", isOn: $reminderManager.launchAtLogin)
-
-                    Spacer()
-
-                    Button("Quit") {
-                        NSApplication.shared.terminate(nil)
-                    }
-                }
-            }
-            .padding()
-            .frame(width: 240)
-            .onAppear {
-                reminderManager.refreshLaunchAtLogin()
-            }
-
+            Panel(
+                reminderManager: reminderManager,
+                slackStatusManager: appDelegate.slackStatusManager,
+                slackLogMenu: appDelegate.slackLogMenu
+            )
         }
         .menuBarExtraStyle(.window)
     }

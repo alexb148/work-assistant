@@ -11,19 +11,27 @@ struct SlackStatusSection: View {
     let logMenu: SlackLogMenu
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        PanelSection {
             Text("Slack")
-                .foregroundStyle(.secondary)
-
-            if let statusText {
+                .accessibilityAddTraits(.isHeader)
+        } rows: {
+            if let current = manager.current {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    // Not while there's a problem, as the status may be out of date.
-                    if let current = manager.current, manager.problem == nil {
+                    Text(current.isBlank ? "Status" : current.name)
+                        .lineLimit(2)
+                    Spacer(minLength: 8)
+                    // No dot and dimmed while there's a problem, as the status may be out of date.
+                    if manager.problem == nil {
                         PresenceDot(isAway: current.isAway)
                     }
-                    Text(statusText)
-                        .lineLimit(2)
+                    Text(current.isAway ? "Away" : "Active")
+                        .foregroundStyle(manager.problem == nil ? .primary : .secondary)
                 }
+                .frame(minHeight: 24)
+                .accessibilityElement(children: .combine)
+            } else if manager.hasToken, manager.problem == nil {
+                Text("Waiting for Slack…")
+                    .frame(minHeight: 24)
             }
 
             if let problem = manager.problem {
@@ -33,43 +41,44 @@ struct SlackStatusSection: View {
             }
 
             if !manager.hasToken || manager.isRefused {
-                Button("Set Slack Token…") {
-                    SlackTokenPrompt.run(manager: manager)
+                HStack {
+                    // With a problem, there may be a token that can't be read or was refused.
+                    Text(manager.problem == nil ? "No token yet" : "Slack token")
+                    Spacer(minLength: 8)
+                    Button("Set Slack Token…") {
+                        SlackTokenPrompt.run(manager: manager)
+                    }
                 }
+                .frame(minHeight: 24)
             }
 
             Button {
                 logMenu.open()
             } label: {
                 HStack {
-                    Text("Slack Status Logs")
+                    Text("Status logs")
                     Spacer()
                     Image(systemName: "chevron.right")
+                        .font(.callout.weight(.semibold))
                         .foregroundStyle(.secondary)
                         .accessibilityHidden(true)
                 }
-                .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PanelRowButtonStyle())
         }
-    }
-
-    /// Nil when only the problem is worth showing.
-    private var statusText: String? {
-        if let current = manager.current { return current.label }
-        guard manager.problem == nil else { return nil }
-        return manager.hasToken ? "Waiting for Slack…" : "No Slack token yet"
     }
 }
 
-/// Green when active, hollow when away. Hidden from VoiceOver, as the text says when it's away.
+/// Green when active, hollow when away. The outline keeps it visible on any wallpaper.
+/// Hidden from VoiceOver, as the text beside it says the same.
 private struct PresenceDot: View {
     let isAway: Bool
 
     var body: some View {
         Circle()
-            .strokeBorder(isAway ? AnyShapeStyle(.secondary) : AnyShapeStyle(.green), lineWidth: isAway ? 1.5 : 4)
-            .frame(width: 8, height: 8)
+            .fill(isAway ? .clear : Color(red: 0.1, green: 0.72, blue: 0.3))
+            .strokeBorder(isAway ? AnyShapeStyle(.primary.opacity(0.6)) : AnyShapeStyle(.white), lineWidth: 1.5)
+            .frame(width: 11, height: 11)
             // Centres it on the first line of text, rather than sitting it on the baseline.
             .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 4.5 }
             .accessibilityHidden(true)
@@ -77,16 +86,14 @@ private struct PresenceDot: View {
 }
 
 extension SlackStatus {
-    /// e.g. "🍽️ Lunch", "🍽️ Lunch · Away", "Active" or "Away".
-    var label: String { name + (isBlank ? "" : awaySuffix) }
-
-    /// The label without "· Away", so the menu can shorten a long status without losing it.
+    /// e.g. "🍽️ Lunch", or "Active" or "Away" if no status is set.
     var name: String {
         guard !isBlank else { return isAway ? "Away" : "Active" }
         let symbol = Self.symbols[emoji]
         return text.isEmpty ? (symbol ?? emoji) : [symbol, text].compactMap { $0 }.joined(separator: " ")
     }
 
+    /// Separate from the name, so the menu can shorten a long status without losing it.
     var awaySuffix: String { isAway ? " · Away" : "" }
 
     /// Slack sends emoji as names. Ones not listed here are left out if the status has text.

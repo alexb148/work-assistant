@@ -14,7 +14,7 @@ A macOS menu bar app that reminds you to take breaks and, if you use Slack, keep
 ### Slack status log (optional)
 
 - Checks your status, and whether you're active or away, once a minute and records each change.
-- Shows recent changes in the menu, under **Slack Status Logs**.
+- Shows recent changes in the menu, under **Status logs**.
 - Keeps about a week of history in `~/.work-assistant/slack-status-log.csv`.
 - Can't record changes while your Mac is asleep or the app is closed.
 

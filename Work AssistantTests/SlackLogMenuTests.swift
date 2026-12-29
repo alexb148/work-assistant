@@ -63,7 +63,7 @@ struct SlackLogMenuTests {
     }
 
     @Test func unknownEmojiFallsBackToTextOrName() {
-        #expect(SlackStatus(isAway: false, emoji: ":custom:", text: "Hi").label == "Hi")
-        #expect(SlackStatus(isAway: true, emoji: ":custom:", text: "").label == ":custom: · Away")
+        #expect(SlackStatus(isAway: false, emoji: ":custom:", text: "Hi").name == "Hi")
+        #expect(SlackStatus(isAway: true, emoji: ":custom:", text: "").name == ":custom:")
     }
 }

@@ -95,14 +95,14 @@ Run `./test.sh` after any change to the Swift code, and add or update tests for 
 Break reminders:
 
 - The countdown runs from `anchorDate` or the start of the day's working window, whichever is later. So a mid-day launch counts from "now", and an app left running overnight isn't overdue the moment the window opens.
-- `anchorDate` begins as the launch time and resets only when a break notification fires or the user clicks Reset. Send Test Notification doesn't reset it.
+- `anchorDate` begins as the launch time and resets only when a break notification fires or the user clicks Reset. Sending a test notification doesn't reset it.
 - The wait after a call only applies if the break came due during the call.
 - Camera and mic use is read from the hardware's "is running" state. It deliberately never captures audio or video, so it needs no permission. Keep it that way: the README promises it. All cameras are checked, but only the default mic.
 - Settings are in `UserDefaults`, except Open at Login. That lives in macOS, so it's re-read when the panel opens.
 
 Slack checks:
 
-- They run all day, from app launch, without the panel being opened. The Enabled switch and working hours only affect break reminders.
+- They run all day, from app launch, without the panel being opened. The Break reminders switch and working hours only affect break reminders.
 - They stop on sleep, and start again 5 seconds after waking so the network can reconnect. A `beginActivity` assertion stops App Nap delaying the timer, but the Mac can still sleep.
 - A check only counts if both of Slack's requests succeed.
 - If Slack can't be reached or the log can't be written, the panel says so and it retries every minute.
@@ -111,9 +111,11 @@ Slack checks:
 
 Panel and menu:
 
-- The panel is grouped by what each control affects: break reminders, Slack, then the app itself (Open at Login and Quit). Put new controls in the group they belong to.
+- The panel is grouped by what each control affects: Break reminders, Slack, Developer (testing tools), then the app itself (Open at Login and Quit). Put new controls in the group they belong to.
+- Hierarchy matters here: the countdown is the most prominent thing, then bold section titles, then settings, then small grey details. Labels go on the left and controls on the right, using the shared pieces in `PanelStyle.swift`. Buttons and pickers keep their standard macOS styling.
+- The panel is translucent, so check anything coloured against a colourful wallpaper as well as in light and dark mode.
 - The day toggles show one letter, and some share it, so each also gives its full name to VoiceOver and as a tooltip.
-- The panel uses the `.window` style, where hover submenus aren't available, so Slack Status Logs opens on click. It's an AppKit `NSMenu` because SwiftUI menu items can't right-align the times.
+- The panel uses the `.window` style, where hover submenus aren't available, so Status logs opens on click. It's an AppKit `NSMenu` because SwiftUI menu items can't right-align the times.
 - In that menu, "~" before a time means the row has a `last_checked` value, so the time is approximate.
 - The build time in the panel is the executable's modification date. Copy the app with `ditto`, which keeps it; `cp -R` doesn't.
 
@@ -175,7 +177,7 @@ Name things for what they are: this is a log of Slack status, not of time worked
 After changing break reminders:
 
 1. Every control in the panel works and is remembered after a relaunch.
-2. Send Test Notification shows a notification.
+2. Send, beside Test notification, shows a notification.
 3. If the camera or mic is on when a break is due, nothing is sent until they've been off for a while.
 
 After changing anything to do with Slack:
@@ -185,6 +187,6 @@ After changing anything to do with Slack:
 3. Relaunching, or sleeping and waking, with the same status adds no rows.
 4. Changing status while the app is closed for a few minutes adds one row with `last_checked` filled in.
 5. Turning Wi-Fi off shows "Can't reach Slack", adds no rows, and clears by itself once it's back.
-6. Slack Status Logs lists rows newest first with the times lined up, in light and dark mode, and its actions work.
+6. Status logs lists rows newest first with the times lined up, in light and dark mode, and its actions work.
 
 To test failures, purging or a bad token, quit the real app and use a throwaway copy of the project with its own bundle ID, Keychain service name (`TokenStore.swift`) and log **folder** (`StatusLog.defaultFile`; `last-checked.txt` goes in the same folder, and the entitlements file must allow it). Otherwise it shares the real log, token and last check time. A wrong token starting `xoxp-` should show Slack's reason and send one notification, and setting a good one should recover.

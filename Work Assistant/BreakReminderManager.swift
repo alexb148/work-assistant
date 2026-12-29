@@ -154,19 +154,18 @@ final class BreakReminderManager: ObservableObject {
         lastBusyObservedAt = nil
     }
 
-    /// Why no break is coming up, for display in the menu. Nil when the countdown is running.
-    func inactiveReason(at date: Date) -> String? {
+    /// What to show in the menu instead of a countdown. Nil when there's time left to count down.
+    func countdownMessage(at date: Date) -> String? {
         guard isEnabled else { return "Reminders off" }
         guard !enabledWeekdays.isEmpty else { return "No days selected" }
         guard isWithinWorkingHours(date) else { return "Outside working hours" }
+        guard nextNotificationDate(at: date) > date else { return "Break due now" }
         return nil
     }
 
     /// The time left until the next break, for display in the menu.
     func countdownText(at date: Date) -> String {
-        let remaining = nextNotificationDate(at: date).timeIntervalSince(date)
-        guard remaining > 0 else { return "Due now" }
-        return Self.format(remaining)
+        Self.format(nextNotificationDate(at: date).timeIntervalSince(date))
     }
 
     private static func format(_ interval: TimeInterval) -> String {

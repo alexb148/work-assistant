@@ -10,7 +10,7 @@ struct AppHeader: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text("Work Assistant")
-                .bold()
+                .font(.title3.bold())
             Text(Self.details)
                 .font(.caption)
                 .foregroundStyle(.secondary)

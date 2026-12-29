@@ -9,55 +9,48 @@ import SwiftUI
 struct BreakReminderSection: View {
     @ObservedObject var manager: BreakReminderManager
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Break reminders")
-                .foregroundStyle(.secondary)
+    /// The same for all three pickers, so they line up on both sides.
+    private static let pickerWidth: CGFloat = 150
 
+    var body: some View {
+        PanelSection {
+            PanelSwitch(title: "Break reminders", font: .headline, isOn: $manager.isEnabled)
+        } rows: {
             HStack {
                 TimelineView(.periodic(from: .now, by: 1)) { context in
-                    nextBreak(at: context.date)
+                    countdown(at: context.date)
                 }
 
-                Spacer()
+                Spacer(minLength: 8)
 
                 Button("Reset") {
                     manager.resetTimer()
                 }
             }
+            .padding(.bottom, 4)
 
-            Toggle("Enabled", isOn: $manager.isEnabled)
-            Toggle("Sound", isOn: $manager.isSoundEnabled)
-
-            // A Grid keeps the labels in one column and the pickers in another,
-            // so all three controls line up and share the same width.
-            Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 6) {
-                GridRow {
-                    Text("Every")
-                    Picker("Every", selection: $manager.intervalMinutes) {
-                        Text("30 minutes").tag(30)
-                        Text("45 minutes").tag(45)
-                        Text("60 minutes").tag(60)
-                        Text("90 minutes").tag(90)
-                    }
-                    .labelsHidden()
-                    .frame(maxWidth: .infinity)
-                    .gridColumnAlignment(.leading)
+            PanelRow(title: "Every") {
+                Picker("Every", selection: $manager.intervalMinutes) {
+                    Text("30 minutes").tag(30)
+                    Text("45 minutes").tag(45)
+                    Text("60 minutes").tag(60)
+                    Text("90 minutes").tag(90)
                 }
-
-                GridRow {
-                    Text("Start")
-                    timePicker("Start", selection: $manager.startMinutesOfDay)
-                }
-
-                GridRow {
-                    Text("End")
-                    timePicker("End", selection: $manager.endMinutesOfDay)
-                }
+                .labelsHidden()
+                .frame(width: Self.pickerWidth)
             }
 
-            HStack(spacing: 4) {
-                ForEach(BreakReminderManager.orderedWeekdays, id: \.self) { weekday in
+            PanelRow(title: "From") {
+                timePicker("From", selection: $manager.startMinutesOfDay)
+            }
+
+            PanelRow(title: "To") {
+                timePicker("To", selection: $manager.endMinutesOfDay)
+            }
+
+            HStack(spacing: 0) {
+                let weekdays = BreakReminderManager.orderedWeekdays
+                ForEach(weekdays, id: \.self) { weekday in
                     Toggle(
                         BreakReminderManager.weekdayInitial(weekday),
                         isOn: Binding(
@@ -66,29 +59,32 @@ struct BreakReminderSection: View {
                         )
                     )
                     .toggleStyle(DayToggleStyle(fullName: BreakReminderManager.weekdayName(weekday)))
+
+                    if weekday != weekdays.last { Spacer(minLength: 0) }
                 }
             }
+            .padding(.vertical, 2)
 
-            Button("Send Test Notification") {
-                manager.sendBreakNotification()
-            }
-            .controlSize(.small)
+            PanelSwitch(title: "Sound", isOn: $manager.isSoundEnabled)
         }
     }
 
-    /// The countdown, or why there isn't one. Both take the same height, so the panel doesn't jump.
-    private func nextBreak(at date: Date) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            if let reason = manager.inactiveReason(at: date) {
-                Text(reason)
+    /// The time left, or a message if there isn't any. Both take the same height, so the panel doesn't jump.
+    private func countdown(at date: Date) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if let message = manager.countdownMessage(at: date) {
+                Text(message)
+                    .font(.title3)
             } else {
-                Text("Next break")
                 Text(manager.countdownText(at: date))
-                    .font(.title2)
+                    .font(.system(size: 30, weight: .medium, design: .rounded))
                     .monospacedDigit()
+                Text("until your next break")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
         }
-        .frame(height: 22)
+        .frame(height: 50)
         .accessibilityElement(children: .combine)
     }
 
@@ -99,7 +95,7 @@ struct BreakReminderSection: View {
             }
         }
         .labelsHidden()
-        .frame(maxWidth: .infinity)
+        .frame(width: Self.pickerWidth)
     }
 
     private func timeLabel(minutesOfDay: Int) -> String {
@@ -113,7 +109,7 @@ struct BreakReminderSection: View {
     }
 }
 
-/// A small square showing one letter, filled when on. Some days share a letter, so the full
+/// A small circle showing one letter, filled when on. Some days share a letter, so the full
 /// name is given to VoiceOver and shown as a tooltip.
 private struct DayToggleStyle: ToggleStyle {
     let fullName: String
@@ -123,13 +119,14 @@ private struct DayToggleStyle: ToggleStyle {
             configuration.isOn.toggle()
         } label: {
             configuration.label
+                .font(.callout.weight(.medium))
                 .foregroundStyle(configuration.isOn ? Color(nsColor: .alternateSelectedControlTextColor) : .primary)
-                .frame(maxWidth: .infinity, minHeight: 24)
+                .frame(width: 26, height: 26)
                 .background(
-                    configuration.isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(.quaternary),
-                    in: RoundedRectangle(cornerRadius: 5)
+                    configuration.isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary.opacity(0.1)),
+                    in: Circle()
                 )
-                .contentShape(Rectangle())
+                .contentShape(Circle())
         }
         .buttonStyle(.plain)
         .help(fullName)
