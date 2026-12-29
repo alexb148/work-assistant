@@ -44,8 +44,8 @@ struct BreakReminderSection: View {
                 timePicker("From", selection: $manager.startMinutesOfDay)
             }
 
-            PanelRow(title: "To") {
-                timePicker("To", selection: $manager.endMinutesOfDay)
+            PanelRow(title: "Until") {
+                timePicker("Until", selection: $manager.endMinutesOfDay)
             }
 
             HStack(spacing: 0) {
