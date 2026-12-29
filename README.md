@@ -9,7 +9,7 @@ A macOS menu bar app that reminds you to take breaks and, if you use Slack, keep
 - Reminds you every 30, 45, 60 or 90 minutes.
 - Only runs during the working hours and days you choose.
 - Stays silent while your camera or microphone is in use. If a break comes due during a call, it waits at least a minute after the call ends.
-- Shows a countdown to your next break in the menu.
+- Shows a countdown to your next break in the menu, or says if it's waiting for a call to end or there are no more breaks today.
 
 ### Slack status log (optional)
 

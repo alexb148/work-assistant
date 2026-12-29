@@ -52,11 +52,11 @@ struct BreakReminderSection: View {
             }
 
             PanelRow(title: "From") {
-                timePicker("From", selection: $manager.startMinutesOfDay)
+                timePicker("From", times: BreakReminderManager.startTimes, selection: $manager.startMinutesOfDay)
             }
 
             PanelRow(title: "Until") {
-                timePicker("Until", selection: $manager.endMinutesOfDay)
+                timePicker("Until", times: BreakReminderManager.endTimes(after: manager.startMinutesOfDay), selection: $manager.endMinutesOfDay)
             }
 
             HStack(spacing: 0) {
@@ -99,24 +99,14 @@ struct BreakReminderSection: View {
         .accessibilityElement(children: .combine)
     }
 
-    private func timePicker(_ title: String, selection: Binding<Int>) -> some View {
+    private func timePicker(_ title: String, times: [Int], selection: Binding<Int>) -> some View {
         Picker(title, selection: selection) {
-            ForEach(Array(stride(from: 0, to: 24 * 60, by: 30)), id: \.self) { minutes in
-                Text(timeLabel(minutesOfDay: minutes)).tag(minutes)
+            ForEach(times, id: \.self) { minutes in
+                Text(BreakReminderManager.timeLabel(minutes)).tag(minutes)
             }
         }
         .labelsHidden()
         .frame(width: Self.pickerWidth)
-    }
-
-    private func timeLabel(minutesOfDay: Int) -> String {
-        let formatter = DateFormatter()
-        formatter.dateFormat = "h:mm a"
-        var components = DateComponents()
-        components.hour = minutesOfDay / 60
-        components.minute = minutesOfDay % 60
-        let date = Calendar.current.date(from: components) ?? Date()
-        return formatter.string(from: date)
     }
 }
 

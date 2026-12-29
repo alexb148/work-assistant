@@ -19,8 +19,14 @@ final class BreakReminderManager: ObservableObject {
     }
     /// Minutes since midnight, in 30-minute steps (e.g. 9:30am = 570).
     @Published var startMinutesOfDay: Int {
-        didSet { defaults.set(startMinutesOfDay, forKey: Keys.startMinutesOfDay) }
+        didSet {
+            defaults.set(startMinutesOfDay, forKey: Keys.startMinutesOfDay)
+            if endMinutesOfDay <= startMinutesOfDay {
+                endMinutesOfDay = Self.end(after: startMinutesOfDay, length: endMinutesOfDay - oldValue)
+            }
+        }
     }
+    /// Always later than the start. 1440 is midnight at the end of the day.
     @Published var endMinutesOfDay: Int {
         didSet { defaults.set(endMinutesOfDay, forKey: Keys.endMinutesOfDay) }
     }
@@ -60,6 +66,26 @@ final class BreakReminderManager: ObservableObject {
         static let enabledWeekdays = "enabledWeekdays"
     }
 
+    static let minutesInDay = 24 * 60
+
+    /// Every start time that can be chosen.
+    static let startTimes = Array(stride(from: 0, to: minutesInDay, by: 30))
+
+    /// Every end time that can be chosen for a start time.
+    static func endTimes(after start: Int) -> [Int] {
+        Array(stride(from: start + 30, through: minutesInDay, by: 30))
+    }
+
+    /// The end of a working day of this length, or midnight if it would run past it.
+    private static func end(after start: Int, length: Int) -> Int {
+        min(start + length, minutesInDay)
+    }
+
+    /// e.g. "09:30". Doesn't use a date formatter, as the panel needs dozens of these each time it redraws.
+    static func timeLabel(_ minutesOfDay: Int) -> String {
+        String(format: "%02d:%02d", minutesOfDay / 60, minutesOfDay % 60)
+    }
+
     /// Weekday numbers in display order, starting from the user's first day of the week.
     static var orderedWeekdays: [Int] {
         let first = Calendar.current.firstWeekday
@@ -89,8 +115,11 @@ final class BreakReminderManager: ObservableObject {
         self.notify = notify
         self.isEnabled = defaults.object(forKey: Keys.isEnabled) as? Bool ?? true
         self.intervalMinutes = defaults.object(forKey: Keys.intervalMinutes) as? Int ?? 60
-        self.startMinutesOfDay = defaults.object(forKey: Keys.startMinutesOfDay) as? Int ?? 9 * 60
-        self.endMinutesOfDay = defaults.object(forKey: Keys.endMinutesOfDay) as? Int ?? 17 * 60
+        let start = defaults.object(forKey: Keys.startMinutesOfDay) as? Int ?? 9 * 60
+        let end = defaults.object(forKey: Keys.endMinutesOfDay) as? Int ?? 17 * 60
+        self.startMinutesOfDay = start
+        // Versions before 1.3.0 let the end be set before the start.
+        self.endMinutesOfDay = end > start ? end : Self.end(after: start, length: 8 * 60)
         self.isSoundEnabled = defaults.object(forKey: Keys.isSoundEnabled) as? Bool ?? true
         // Default to Monday-Friday, matching the previous hard-coded behaviour.
         if let stored = defaults.object(forKey: Keys.enabledWeekdays) as? [Int] {
@@ -99,6 +128,7 @@ final class BreakReminderManager: ObservableObject {
             self.enabledWeekdays = Set(2...6)
         }
         self.launchAtLogin = Self.isRegisteredAsLoginItem()
+        if endMinutesOfDay != end { defaults.set(endMinutesOfDay, forKey: Keys.endMinutesOfDay) }
     }
 
     /// Called once at app launch.
@@ -174,7 +204,9 @@ final class BreakReminderManager: ObservableObject {
         guard isEnabled else { return "Reminders off" }
         guard !enabledWeekdays.isEmpty else { return "No days selected" }
         guard isWithinWorkingHours(date) else { return "Outside working hours" }
-        guard nextNotificationDate(at: date) > date else { return "Break due now" }
+        let next = nextNotificationDate(at: date)
+        guard next > date else { return lastBusyObservedAt == nil ? "Break due now" : "Waiting for your call to end" }
+        guard Calendar.current.isDate(next, inSameDayAs: date), isWithinWorkingHours(next) else { return "No more breaks today" }
         return nil
     }
 
@@ -260,7 +292,8 @@ final class BreakReminderManager: ObservableObject {
         content.body = "You've been at it a while — stand up, stretch, look away from the screen."
         content.sound = hasSound ? .default : nil
 
-        let request = UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil)
+        // Always the same identifier, so each reminder replaces the last one in Notification Center.
+        let request = UNNotificationRequest(identifier: "break-reminder", content: content, trigger: nil)
         UNUserNotificationCenter.current().add(request) { error in
             if let error {
                 logProblem("Failed to schedule notification: \(error)")

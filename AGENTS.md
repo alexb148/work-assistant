@@ -96,6 +96,7 @@ Break reminders:
 
 - The countdown runs from `anchorDate` or the start of the day's working window, whichever is later. So a mid-day launch counts from "now", and an app left running overnight isn't overdue the moment the window opens.
 - `anchorDate` begins as the launch time and resets only when a break notification fires or the user clicks Reset. Sending a test notification doesn't reset it.
+- Working hours can't cross midnight, and Until is always later than From. Moving From past Until moves Until too.
 - The wait after a call only applies if the break came due during the call.
 - Camera and mic use is read from the hardware's "is running" state. It deliberately never captures audio or video, so it needs no permission. Keep it that way: the README promises it. All cameras are checked, but only the default mic.
 - Settings are in `UserDefaults`, except Open at Login. That lives in macOS, so it's re-read when the panel opens.
@@ -115,6 +116,7 @@ Panel and menu:
 - Hierarchy matters here: the countdown is the most prominent thing, then bold section titles, then settings, then small grey details. Labels go on the left and controls on the right, using the shared pieces in `PanelStyle.swift`. Buttons and pickers keep their standard macOS styling, except actions that fill a whole row (Status logs, Send test notification, Quit), which look like menu items.
 - The panel's views stay alive after it closes. Anything that updates on a timer must stop when it can't be seen, as the countdown does with `WindowVisibility`.
 - The panel is translucent, so check anything coloured against a colourful wallpaper as well as in light and dark mode.
+- Times are always 24-hour, whatever the Mac's setting.
 - The day toggles show one letter, and some share it, so each also gives its full name to VoiceOver and as a tooltip.
 - The panel uses the `.window` style, where hover submenus aren't available, so Status logs opens on click. It's an AppKit `NSMenu` because SwiftUI menu items can't right-align the times.
 - In that menu, "~" before a time means the row has a `last_checked` value, so the time is approximate.
@@ -182,7 +184,7 @@ Name things for what they are: this is a log of Slack status, not of time worked
 After changing break reminders:
 
 1. Every control in the panel works and is remembered after a relaunch.
-2. Send test notification shows a notification.
+2. Send test notification shows a notification. A second one alerts again and replaces the first.
 3. If the camera or mic is on when a break is due, nothing is sent until they've been off for a while.
 
 After changing anything to do with Slack:

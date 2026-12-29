@@ -136,4 +136,63 @@ struct BreakReminderTests {
         relaunched.sendBreakNotification()
         #expect(reminders.sent == [false])
     }
+
+    @Test func saysWhenItIsWaitingForACall() {
+        let manager = reminders.launch(at: wednesday(10))
+        #expect(manager.countdownMessage(at: wednesday(11)) == "Break due now")
+        reminders.isInCall = true
+        manager.tick(at: wednesday(11))
+        #expect(manager.countdownMessage(at: wednesday(11)) == "Waiting for your call to end")
+        reminders.isInCall = false
+        manager.tick(at: wednesday(11, 1))
+        #expect(manager.countdownMessage(at: wednesday(11, 1)) == nil)
+    }
+
+    @Test func saysWhenTheNextBreakWouldBeAfterWork() {
+        let manager = reminders.launch(at: wednesday(10))
+        manager.resetTimer(at: wednesday(15, 59))
+        #expect(manager.countdownMessage(at: wednesday(16)) == nil)
+        manager.resetTimer(at: wednesday(16))
+        #expect(manager.countdownMessage(at: wednesday(16)) == "No more breaks today")
+    }
+
+    @Test func workingUntilMidnightDoesNotCountTomorrowsBreak() {
+        let manager = reminders.launch(at: wednesday(10))
+        manager.startMinutesOfDay = 0
+        manager.endMinutesOfDay = 24 * 60
+        manager.resetTimer(at: wednesday(22, 30))
+        #expect(manager.countdownMessage(at: wednesday(23)) == nil)
+        manager.tick(at: wednesday(23, 30))
+        #expect(reminders.sent.count == 1)
+        #expect(manager.countdownMessage(at: wednesday(23, 45)) == "No more breaks today")
+    }
+
+    @Test func movingTheStartPastTheEndMovesTheEnd() {
+        let manager = reminders.launch(at: wednesday(10))
+        manager.startMinutesOfDay = 12 * 60
+        #expect(manager.endMinutesOfDay == 17 * 60)
+        manager.startMinutesOfDay = 17 * 60
+        #expect(manager.endMinutesOfDay == 22 * 60)
+        manager.startMinutesOfDay = 23 * 60 + 30
+        #expect(manager.endMinutesOfDay == 24 * 60)
+        #expect(reminders.launch(at: wednesday(10)).endMinutesOfDay == 24 * 60)
+    }
+
+    @Test func repairsASavedEndBeforeTheStart() {
+        let manager = reminders.launch(at: wednesday(10))
+        manager.startMinutesOfDay = 10 * 60
+        manager.endMinutesOfDay = 9 * 60
+        let relaunched = reminders.launch(at: wednesday(10))
+        #expect(relaunched.endMinutesOfDay == 18 * 60)
+
+        // The repair is saved, so the old end can't come back once the start is earlier.
+        relaunched.startMinutesOfDay = 8 * 60
+        #expect(reminders.launch(at: wednesday(10)).endMinutesOfDay == 18 * 60)
+    }
+
+    @Test func onlyOffersEndTimesAfterTheStart() {
+        #expect(BreakReminderManager.endTimes(after: 22 * 60).map(BreakReminderManager.timeLabel) == ["22:30", "23:00", "23:30", "24:00"])
+        #expect(BreakReminderManager.endTimes(after: BreakReminderManager.startTimes.last!) == [24 * 60])
+        #expect(BreakReminderManager.timeLabel(9 * 60 + 30) == "09:30")
+    }
 }
