@@ -2,7 +2,7 @@
 
 **A quiet little reminder to get out of your chair — that knows better than to interrupt your meeting.**
 
-Work Assistant lives in your Mac's menu bar and nudges you to stand up, stretch and look away from the screen. That's it. No accounts, no subscriptions, no dashboards telling you how productive you were today.
+Work Assistant lives in your Mac's menu bar and nudges you to stand up, stretch and look away from the screen. That's it. No subscriptions, no dashboards telling you how productive you were today.
 
 ## Why it's different
 
@@ -16,17 +16,27 @@ Work Assistant checks whether your camera or microphone is in use, and stays sil
 - **Working hours only** — set a start and end time, and pick the days it applies to
 - **Meeting-aware** — silent while your camera or mic is live
 - **Out of the way** — no Dock icon, no window, just a menu bar icon and a countdown to your next break
+- **Your Slack status at a glance** — see what Slack is showing for you, including active or away
 - **Starts with your Mac** — one toggle, and you never think about it again
 
 ## Private by design
 
-Work Assistant doesn't ask for camera or microphone permission, and it never could listen or watch even if it wanted to — it only asks macOS whether those devices are switched on. Nothing leaves your Mac. There is no analytics, no telemetry, no network connection at all.
+Work Assistant doesn't ask for camera or microphone permission, and it never could listen or watch even if it wanted to — it only asks macOS whether those devices are switched on. There is no analytics and no telemetry.
+
+The only thing it ever connects to is Slack, and only if you give it a token. It reads your own status and whether you're active or away. It can't read your messages or post anything, and your token is kept in your Mac's Keychain.
 
 ## Install
 
 Build it with `./build.sh`, drag the app from `dist/` to your Applications folder, and open it.
 
 Requires macOS 15.7 or later.
+
+### Connect Slack (optional)
+
+1. Go to [api.slack.com/apps](https://api.slack.com/apps) and create an app in your workspace.
+2. Under **OAuth & Permissions**, add two **User Token Scopes**: `users.profile:read` and `users:read`.
+3. Install it to your workspace and copy the **User OAuth Token**.
+4. Click **Set Slack Token…** in the Work Assistant menu and paste it in.
 
 ---
 

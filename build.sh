@@ -7,6 +7,7 @@ xcodebuild -project "Work Assistant.xcodeproj" \
   -configuration Release \
   -derivedDataPath /tmp/work-assistant-build \
   CONFIGURATION_BUILD_DIR="$(pwd)/dist" \
+  DEPLOYMENT_POSTPROCESSING=YES \
   build
 
 rm -rf /tmp/work-assistant-build
