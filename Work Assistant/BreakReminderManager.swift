@@ -132,7 +132,7 @@ final class BreakReminderManager: ObservableObject {
                 try SMAppService.mainApp.unregister()
             }
         } catch {
-            print("Failed to update login item: \(error)")
+            logProblem("Failed to update login item: \(error)")
             let actual = Self.isRegisteredAsLoginItem()
             if launchAtLogin != actual {
                 launchAtLogin = actual
@@ -182,7 +182,7 @@ final class BreakReminderManager: ObservableObject {
     func requestAuthorization() {
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { granted, error in
             if let error {
-                print("Notification authorization error: \(error)")
+                logProblem("Notification authorization error: \(error)")
             }
         }
     }
@@ -244,7 +244,7 @@ final class BreakReminderManager: ObservableObject {
         let request = UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil)
         UNUserNotificationCenter.current().add(request) { error in
             if let error {
-                print("Failed to schedule notification: \(error)")
+                logProblem("Failed to schedule notification: \(error)")
             }
         }
     }

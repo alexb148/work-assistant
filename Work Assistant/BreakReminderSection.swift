@@ -12,14 +12,25 @@ struct BreakReminderSection: View {
     /// The same for all three pickers, so they line up on both sides.
     private static let pickerWidth: CGFloat = 150
 
+    @State private var isPanelVisible = false
+
     var body: some View {
         PanelSection {
             PanelSwitch(title: "Break reminders", font: .headline, isOn: $manager.isEnabled)
         } rows: {
             HStack {
-                TimelineView(.periodic(from: .now, by: 1)) { context in
-                    countdown(at: context.date)
+                // Not a Group, which would give each branch its own WindowVisibility.
+                ZStack(alignment: .leading) {
+                    // The panel's views stay alive after it closes, so without this it would redraw all day.
+                    if isPanelVisible {
+                        TimelineView(.periodic(from: .now, by: 1)) { context in
+                            countdown(at: context.date)
+                        }
+                    } else {
+                        countdown(at: .now)
+                    }
                 }
+                .background(WindowVisibility(isVisible: $isPanelVisible))
 
                 Spacer(minLength: 8)
 

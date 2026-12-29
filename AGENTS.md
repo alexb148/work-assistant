@@ -12,7 +12,7 @@ This file provides guidance to AI coding agents (Claude Code, and other agents t
 - **Break reminders:** reminds the user to take breaks on a timer, but skips reminders while the camera or microphone is active (e.g. mid-call). If a break came due during a call, it waits at least 60s after last seeing them in use.
 - **Slack status log:** checks the user's own Slack status and active/away state once a minute, and logs each change to a CSV file. Slack keeps no readable history, so changes have to be recorded as they happen.
 
-No Dock icon — it runs as an accessory app (`NSApp.setActivationPolicy(.accessory)`).
+No Dock icon — it runs as an accessory app (`LSUIElement` in the project file, and `NSApp.setActivationPolicy(.accessory)`).
 
 It started as a copy of a break reminder app called Take A Break, and replaces it. Take A Break is no longer used or updated.
 
@@ -53,7 +53,7 @@ Cut a release (build, sign, notarize, publish to GitHub):
 ./release.sh
 ```
 
-This archives a universal (arm64 + x86_64) build, exports it with the "Developer ID Application: Alex Bimpson (5F33C6VZRX)" identity, packages it as a signed DMG in `dist/`, notarizes and staples it via `notarytool`, then tags the commit and creates the GitHub release with `gh`. It requires two one-time setup steps documented in the script header: a `take-a-break-notary` keychain credential profile, and an authenticated `gh` CLI. It releases the project's current version, so raise that and commit first. It stops if there are uncommitted changes, or if that version is already tagged on another commit.
+This archives a universal (arm64 + x86_64) build, exports it with the "Developer ID Application: Alex Bimpson (5F33C6VZRX)" identity, packages it as a signed DMG in `dist/`, notarizes and staples it via `notarytool`, then tags the commit and creates the GitHub release with `gh`. It requires two one-time setup steps documented in the script header: a `work-assistant-notary` keychain credential profile, and an authenticated `gh` CLI. It releases the project's current version, so raise that and commit first. It stops if there are uncommitted changes, or if that version is already tagged on another commit.
 
 No release has been published yet. The publishing step needs the `gh` CLI, which wasn't installed when last checked, so check for it before running `release.sh`. Only run it when the user asks for a release. To update the installed app, use `./build.sh --install` instead.
 
@@ -113,11 +113,16 @@ Panel and menu:
 
 - The panel is grouped by what each control affects: Break reminders, Slack, Developer (testing tools), then the app itself (Open at Login and Quit). Put new controls in the group they belong to.
 - Hierarchy matters here: the countdown is the most prominent thing, then bold section titles, then settings, then small grey details. Labels go on the left and controls on the right, using the shared pieces in `PanelStyle.swift`. Buttons and pickers keep their standard macOS styling, except actions that fill a whole row (Status logs, Send test notification, Quit), which look like menu items.
+- The panel's views stay alive after it closes. Anything that updates on a timer must stop when it can't be seen, as the countdown does with `WindowVisibility`.
 - The panel is translucent, so check anything coloured against a colourful wallpaper as well as in light and dark mode.
 - The day toggles show one letter, and some share it, so each also gives its full name to VoiceOver and as a tooltip.
 - The panel uses the `.window` style, where hover submenus aren't available, so Status logs opens on click. It's an AppKit `NSMenu` because SwiftUI menu items can't right-align the times.
 - In that menu, "~" before a time means the row has a `last_checked` value, so the time is approximate.
 - The build time in the panel is the executable's modification date. Copy the app with `ditto`, which keeps it; `cp -R` doesn't.
+
+Errors:
+
+- Report them with `logProblem` rather than `print`. It prints, and also writes to the macOS system log so they can be read from an installed app: `/usr/bin/log show --last 1d --predicate 'subsystem == "com.alex-bimpson.Work-Assistant"'`. Never include the token or a status in one.
 
 ## Slack
 

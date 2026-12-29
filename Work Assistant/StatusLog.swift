@@ -92,7 +92,7 @@ final class StatusLog {
     /// The next save drops lines that can't be read (e.g. after a spreadsheet re-saved the file), so keep a copy.
     private func keepUnreadableCopy() throws {
         let copy = file.deletingPathExtension().appendingPathExtension("unreadable.csv")
-        print("The Slack status log has unreadable lines. Keeping a copy at \(copy.path)")
+        logProblem("The Slack status log has unreadable lines. Keeping a copy at \(copy.path)")
         try Data(contentsOf: file).write(to: copy, options: .atomic)
     }
 

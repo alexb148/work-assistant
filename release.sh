@@ -6,7 +6,7 @@
 #
 # One-time setup required before this will work:
 #   1. Store notarization credentials in the keychain:
-#        xcrun notarytool store-credentials "take-a-break-notary" \
+#        xcrun notarytool store-credentials "work-assistant-notary" \
 #          --apple-id "you@example.com" \
 #          --team-id "5F33C6VZRX" \
 #          --password "xxxx-xxxx-xxxx-xxxx"    # app-specific password
@@ -36,7 +36,7 @@ fi
 APP_NAME="Work Assistant"
 SCHEME="Work Assistant"
 TEAM_ID="5F33C6VZRX"
-NOTARY_PROFILE="take-a-break-notary"
+NOTARY_PROFILE="work-assistant-notary"
 IDENTITY="Developer ID Application: Alex Bimpson ($TEAM_ID)"
 
 BUILD_DIR="/tmp/work-assistant-release"

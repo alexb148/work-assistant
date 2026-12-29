@@ -33,7 +33,7 @@ struct Work_AssistantApp: App {
     @StateObject private var reminderManager = BreakReminderManager()
 
     var body: some Scene {
-        MenuBarExtra("Break", systemImage: "cup.and.saucer.fill") {
+        MenuBarExtra("Work Assistant", systemImage: "cup.and.saucer.fill") {
             Panel(
                 reminderManager: reminderManager,
                 slackStatusManager: appDelegate.slackStatusManager,

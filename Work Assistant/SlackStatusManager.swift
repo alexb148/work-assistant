@@ -66,7 +66,7 @@ final class SlackStatusManager: ObservableObject {
         // Lets a development build be given a token from the command line, without the prompt.
         if let value = ProcessInfo.processInfo.environment["SLACK_TOKEN"]?.trimmingCharacters(in: .whitespacesAndNewlines),
            value.hasPrefix(TokenStore.prefix) {
-            do { try TokenStore.save(value) } catch { print("Failed to save SLACK_TOKEN: \(error)") }
+            do { try TokenStore.save(value) } catch { logProblem("Failed to save SLACK_TOKEN: \(error)") }
         }
         #endif
 
@@ -113,7 +113,7 @@ final class SlackStatusManager: ObservableObject {
             token = try TokenStore.read()
             problem = nil
         } catch {
-            print("Failed to read the Slack token: \(error)")
+            logProblem("Failed to read the Slack token: \(error)")
             problem = "Couldn't read the Slack token from the Keychain: \(error.localizedDescription)"
         }
     }
@@ -164,7 +164,7 @@ final class SlackStatusManager: ObservableObject {
             try log.record(status, at: Date())
             problem = nil
         } catch {
-            print("Failed to update the Slack status log: \(error)")
+            logProblem("Failed to update the Slack status log: \(error)")
             problem = "Couldn't update the log: \(error.localizedDescription)"
         }
     }
@@ -173,7 +173,7 @@ final class SlackStatusManager: ObservableObject {
         do {
             try log.purge()
         } catch {
-            print("Failed to purge the Slack status log: \(error)")
+            logProblem("Failed to purge the Slack status log: \(error)")
         }
     }
 }
@@ -195,7 +195,7 @@ struct RefusedNotification {
             let request = UNNotificationRequest(identifier: identifier, content: content, trigger: nil)
             UNUserNotificationCenter.current().add(request) { error in
                 if let error {
-                    print("Failed to schedule notification: \(error)")
+                    logProblem("Failed to schedule notification: \(error)")
                 }
             }
         },
