@@ -2,7 +2,7 @@
 
 **A quiet little reminder to get out of your chair — that knows better than to interrupt your meeting.**
 
-Work Assistant lives in your Mac's menu bar and nudges you to stand up, stretch and look away from the screen. That's it. No subscriptions, no dashboards telling you how productive you were today.
+Work Assistant lives in your Mac's menu bar and nudges you to stand up, stretch and look away from the screen. If you use Slack, it can also remember your status through the day, so you can see when that lunch really ended. That's it. No subscriptions, no dashboards telling you how productive you were today.
 
 ## Why it's different
 
@@ -16,7 +16,7 @@ Work Assistant checks whether your camera or microphone is in use, and stays sil
 - **Working hours only** — set a start and end time, and pick the days it applies to
 - **Meeting-aware** — silent while your camera or mic is live
 - **Out of the way** — no Dock icon, no window, just a menu bar icon and a countdown to your next break
-- **Your Slack status, remembered** — see what Slack is showing for you, and keep a week's log of every change, including active and away. The latest are one click away in the menu. If Slack stops letting it in, it tells you
+- **Your Slack status, remembered** — a week's log of your status changes, including active and away, one click away in the menu
 - **Starts with your Mac** — one toggle, and you never think about it again
 
 ## Private by design
@@ -27,7 +27,7 @@ The only thing it ever connects to is Slack, and only if you give it a token. It
 
 ## Install
 
-Build it with `./build.sh`, drag the app from `dist/` to your Applications folder, and open it.
+Build it with `./build.sh` (you'll need Xcode), drag the app from `dist/` to your Applications folder, and open it.
 
 Requires macOS 15.7 or later.
 
