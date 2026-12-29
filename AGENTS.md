@@ -14,7 +14,7 @@ This file provides guidance to AI coding agents (Claude Code, and other agents t
 
 No Dock icon — it runs as an accessory app (`NSApp.setActivationPolicy(.accessory)`).
 
-It started as a copy of a break reminder app called Take A Break, which is a separate project.
+It started as a copy of a break reminder app called Take A Break, and replaces it. Take A Break is no longer used or updated.
 
 ## Commands
 
@@ -55,7 +55,9 @@ Cut a release (build, sign, notarize, publish to GitHub):
 
 This archives a universal (arm64 + x86_64) build, exports it with the "Developer ID Application: Alex Bimpson (5F33C6VZRX)" identity, packages it as a signed DMG in `dist/`, notarizes and staples it via `notarytool`, then tags the commit and creates the GitHub release with `gh`. It requires two one-time setup steps documented in the script header: a `take-a-break-notary` keychain credential profile, and an authenticated `gh` CLI. It releases the project's current version, so raise that and commit first. It stops if there are uncommitted changes, or if that version is already tagged on another commit.
 
-There is no GitHub repo or `origin` remote yet, so don't run `release.sh`: it would fail at the publishing step. Use `./build.sh` instead.
+No release has been published yet. The publishing step needs the `gh` CLI, which wasn't installed when last checked, so check for it before running `release.sh`. Only run it when the user asks for a release. To update the installed app, use `./build.sh --install` instead.
+
+The `origin` remote is on GitHub. Only push when the user asks.
 
 To just build without producing `dist/` output, use Xcode directly or:
 
