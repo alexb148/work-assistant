@@ -39,13 +39,20 @@ Run the tests:
 ./test.sh
 ```
 
+Show or raise the version:
+
+```bash
+./version.sh          # show it
+./version.sh patch    # or minor, or major
+```
+
 Cut a release (build, sign, notarize, publish to GitHub):
 
 ```bash
-./release.sh 1.1.0
+./release.sh
 ```
 
-This archives a universal (arm64 + x86_64) build, exports it with the "Developer ID Application: Alex Bimpson (5F33C6VZRX)" identity, packages it as a signed DMG in `dist/`, notarizes and staples it via `notarytool`, then tags the commit and creates the GitHub release with `gh`. It requires two one-time setup steps documented in the script header: a `take-a-break-notary` keychain credential profile, and an authenticated `gh` CLI. `MARKETING_VERSION` is set from the argument, so the version lives in the release command rather than the project file.
+This archives a universal (arm64 + x86_64) build, exports it with the "Developer ID Application: Alex Bimpson (5F33C6VZRX)" identity, packages it as a signed DMG in `dist/`, notarizes and staples it via `notarytool`, then tags the commit and creates the GitHub release with `gh`. It requires two one-time setup steps documented in the script header: a `take-a-break-notary` keychain credential profile, and an authenticated `gh` CLI. It releases the project's current version, so raise that and commit first. It stops if there are uncommitted changes, or if that version is already tagged on another commit.
 
 There is no GitHub repo or `origin` remote yet, so don't run `release.sh`: it would fail at the publishing step. Use `./build.sh` instead.
 
@@ -54,6 +61,16 @@ To just build without producing `dist/` output, use Xcode directly or:
 ```bash
 xcodebuild -project "Work Assistant.xcodeproj" -scheme "Work Assistant" -configuration Debug build
 ```
+
+## Versioning
+
+The app uses semver, and the version is kept only in the project file (`MARKETING_VERSION`). Change it with `./version.sh`, not by hand. Raise it once per change the user would notice, in the same commit:
+
+- **patch:** fixes
+- **minor:** new or changed features
+- **major:** changes that break how the app is used, such as the log's format or location
+
+Docs, tests and refactors don't need a new version, and neither does rebuilding. The panel shows the version with the build time, which tells builds of the same version apart.
 
 ## Tests
 
@@ -72,7 +89,8 @@ Run `./test.sh` after any change to the Swift code, and add or update tests for 
 
 All Swift files are in `Work Assistant/Work Assistant/`:
 
-- **`Work_AssistantApp.swift`** — App entry point. Defines the `AppDelegate` (sets accessory activation policy, handles foreground notification presentation) and the `MenuBarExtra` scene, which is the whole panel: the countdown and Reset, toggles/pickers bound directly to `BreakReminderManager`'s `@Published` properties, the `SlackStatusSection`, a manual "Send Test Notification" button and Quit. `AppDelegate` also owns and starts `SlackStatusManager`.
+- **`Work_AssistantApp.swift`** — App entry point. Defines the `AppDelegate` (sets accessory activation policy, handles foreground notification presentation) and the `MenuBarExtra` scene, which is the whole panel: the `AppHeader`, the countdown and Reset, toggles/pickers bound directly to `BreakReminderManager`'s `@Published` properties, the `SlackStatusSection`, a manual "Send Test Notification" button and Quit. `AppDelegate` also owns and starts `SlackStatusManager`.
+- **`AppHeader.swift`** — The title at the top of the panel, with the version and build time. The build time is the app executable's modification date, which copying and installing keep.
 - **`BreakReminderManager.swift`** — The core state machine (`@MainActor`, `ObservableObject`). Owns all user settings (enabled, interval, working-hours window, enabled weekdays, sound), persisted individually to `UserDefaults`. It also mirrors the app's macOS login-item registration via `SMAppService.mainApp` (`launchAtLogin`) — that state lives in the system, not `UserDefaults`, and is re-read on menu open in case the user changed it in System Settings. Runs a 30s repeating `Timer` (`tick()`) that decides whether a break notification is due, checking:
   - `isEnabled` and working hours (`isWithinWorkingHours` — `enabledWeekdays`, defaulting to Mon–Fri, and `startMinutesOfDay`..`endMinutesOfDay`)
   - whether the interval has elapsed since the countdown started. `anchorDate` begins as the launch time and resets only when a break notification fires or the user clicks Reset; Send Test Notification doesn't reset it

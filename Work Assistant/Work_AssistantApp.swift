@@ -37,6 +37,10 @@ struct Work_AssistantApp: App {
 
             VStack(alignment: .leading, spacing: 10) {
 
+                AppHeader()
+
+                Divider()
+
                 HStack {
                     TimelineView(.periodic(from: .now, by: 1)) { context in
                         Text(reminderManager.statusText(at: context.date))

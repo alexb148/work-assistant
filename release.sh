@@ -2,7 +2,7 @@
 #
 # Build, sign, notarize and publish a release of Work Assistant.
 #
-# Usage:  ./release.sh 1.1.0
+# Usage:  ./release.sh    releases the project's current version (see ./version.sh)
 #
 # One-time setup required before this will work:
 #   1. Store notarization credentials in the keychain:
@@ -16,9 +16,20 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-VERSION="${1:-}"
-if [[ -z "$VERSION" ]]; then
-  echo "Usage: ./release.sh <version>    e.g. ./release.sh 1.1.0" >&2
+if [[ $# -gt 0 ]]; then
+  echo "Usage: ./release.sh    (set the version with ./version.sh first)" >&2
+  exit 1
+fi
+VERSION="$(./version.sh)"
+
+if [[ -n "$(git status --porcelain)" ]]; then
+  echo "There are uncommitted changes. Commit them first, so the release matches its tag." >&2
+  exit 1
+fi
+# A tag on this same commit is fine: it means an earlier attempt is being retried.
+TAGGED="$(git rev-parse -q --verify "refs/tags/v$VERSION^{commit}" || true)"
+if [[ -n "$TAGGED" && "$TAGGED" != "$(git rev-parse HEAD)" ]]; then
+  echo "v$VERSION is already tagged on another commit. Raise the version with ./version.sh and commit it first." >&2
   exit 1
 fi
 
@@ -45,7 +56,6 @@ xcodebuild -project "$APP_NAME.xcodeproj" \
   -archivePath "$ARCHIVE" \
   ARCHS="arm64 x86_64" \
   ONLY_ACTIVE_ARCH=NO \
-  MARKETING_VERSION="$VERSION" \
   CURRENT_PROJECT_VERSION="$(date +%Y%m%d%H%M)" \
   archive
 
@@ -79,7 +89,7 @@ echo "==> Building DMG"
 DMG_STAGE="$BUILD_DIR/dmg"
 rm -rf "$DMG_STAGE"
 mkdir -p "$DMG_STAGE"
-cp -R "$APP" "$DMG_STAGE/"
+ditto "$APP" "$DMG_STAGE/$APP_NAME.app"    # keeps the build time the app shows
 ln -s /Applications "$DMG_STAGE/Applications"
 rm -f "$DMG"
 hdiutil create -volname "$APP_NAME" \
