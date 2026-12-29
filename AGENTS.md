@@ -2,6 +2,9 @@
 
 This file provides guidance to AI coding agents (Claude Code, and other agents that read AGENTS.md) when working with code in this repository.
 
+- **Keep it up to date:** when a change makes something here wrong or incomplete, update it in the same piece of work. Record conventions, decisions and traps, not what's obvious from the code.
+- **It's guidance, not gospel:** if new work would be better served by going against something here, say so and suggest revising it, rather than following it blindly or quietly ignoring it.
+
 ## What this is
 
 "Work Assistant" is a macOS menu bar app (SwiftUI, `MenuBarExtra`) that does two independent things:
@@ -20,8 +23,6 @@ Build a release binary into `dist/`:
 ```bash
 ./build.sh
 ```
-
-This runs `xcodebuild -project "Work Assistant.xcodeproj" -scheme "Work Assistant" -configuration Release`, using a scratch `DerivedData` path in `/tmp`, and outputs `dist/Work Assistant.app`.
 
 It sets `DEPLOYMENT_POSTPROCESSING=YES` so the built app doesn't get the debugging entitlement (`get-task-allow`), which would let other processes read the Slack token from its memory. Don't use `CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO` for this: it also removes the sandbox.
 
@@ -83,28 +84,34 @@ Run `./test.sh` after any change to the Swift code, and add or update tests for 
 
 ## Documentation
 
-`README.md` is the public-facing, sales/marketing-oriented description of the app — short, benefit-led, aimed at users rather than developers. Keep it up to date whenever a change affects what a user would see or care about: new or changed features, settings and their available options, the privacy story, system requirements, or install/download instructions. Purely internal refactors don't need a README change. Keep the tone and length as they are — don't turn it into developer documentation; that's what this file is for.
+`README.md` is for people using the app: what it does, how to install it and what it does with their data. Keep it short, plain and factual, with no sales language. Update it whenever a change affects what a user would see or care about: features, settings and their options, privacy, system requirements, or install instructions. Internal refactors don't need a README change, and developer detail belongs in this file instead.
 
 ## Architecture
 
-All Swift files are in `Work Assistant/Work Assistant/`:
+`BreakReminderManager` and `SlackStatusManager` are independent, and each is the single source of truth for its feature. The panel reads and writes them directly, with no separate view model layer.
 
-- **`Work_AssistantApp.swift`** — App entry point. Defines the `AppDelegate` (sets accessory activation policy, handles foreground notification presentation) and the `MenuBarExtra` scene, which is the whole panel: the `AppHeader`, the countdown and Reset, toggles/pickers bound directly to `BreakReminderManager`'s `@Published` properties, the `SlackStatusSection`, a manual "Send Test Notification" button and Quit. `AppDelegate` also owns and starts `SlackStatusManager`.
-- **`AppHeader.swift`** — The title at the top of the panel, with the version and build time. The build time is the app executable's modification date, which copying and installing keep.
-- **`BreakReminderManager.swift`** — The core state machine (`@MainActor`, `ObservableObject`). Owns all user settings (enabled, interval, working-hours window, enabled weekdays, sound), persisted individually to `UserDefaults`. It also mirrors the app's macOS login-item registration via `SMAppService.mainApp` (`launchAtLogin`) — that state lives in the system, not `UserDefaults`, and is re-read on menu open in case the user changed it in System Settings. Runs a 30s repeating `Timer` (`tick()`) that decides whether a break notification is due, checking:
-  - `isEnabled` and working hours (`isWithinWorkingHours` — `enabledWeekdays`, defaulting to Mon–Fri, and `startMinutesOfDay`..`endMinutesOfDay`)
-  - whether the interval has elapsed since the countdown started. `anchorDate` begins as the launch time and resets only when a break notification fires or the user clicks Reset; Send Test Notification doesn't reset it
-  - `SystemActivityMonitor.isCameraOrMicrophoneInUse()` — if busy, defers and remembers `lastBusyObservedAt`; requires at least 60s since a check last found them in use before sending, to avoid interrupting a call the instant it ends. This only applies if the break came due during the call.
-  - The countdown runs from `anchorDate` or the start of the day's working window, whichever is later (`countdownStart`). So a mid-day launch counts from "now", and an app left running overnight counts from the window's start instead of being overdue the moment it opens.
-- **`SystemActivityMonitor.swift`** — Low-level Core Audio / CoreMediaIO calls (`kAudioDevicePropertyDeviceIsRunningSomewhere`, `kCMIODevicePropertyDeviceIsRunningSomewhere`) to detect mic/camera use at the hardware level. Deliberately does *not* capture audio/video and does not require mic/camera permission — this distinction matters if extending this file. Only the default input device is checked for the mic; all cameras are checked.
-- **`SlackStatusManager.swift`** — Polls Slack every 60s (`@MainActor`, `ObservableObject`) and publishes the current status and any problem. Owned by `AppDelegate` and started in `applicationDidFinishLaunching`, so it runs without the panel being opened. Runs all day: the "Enabled" switch and working hours only affect break reminders. Stops on sleep and checks 5 seconds after waking, once the network has had time to reconnect. Problems show in the panel until a check works again: if Slack can't be reached or the log can't be written, it just retries every minute. If Slack refuses the request, it also sends one notification, and not another until a check has worked again (a relaunch or a new token starts over). If the token can't be read from the Keychain, no timer runs, and it tries again on wake or relaunch. It holds a `beginActivity` assertion so App Nap doesn't delay the timer (the Mac can still sleep).
-- **`SlackClient.swift`** — Makes the two requests below. A check only counts if both succeed. Separates "Slack refused" (`rejected`) from "try again later" (`unreachable`).
-- **`StatusLog.swift`** — Reads, writes and purges the CSV log. See "The log" below.
-- **`TokenStore.swift`** — Reads and saves the Slack token in the Keychain.
-- **`SlackStatusSection.swift`** — The Slack part of the panel, the token prompt, and how a status is worded.
-- **`SlackLogMenu.swift`** — The "Slack Status Logs" menu: the latest 30 rows, newest first, under day headings, then "Last checked", Check Now, Show Log in Finder and Set Slack Token…. It's an AppKit `NSMenu` because SwiftUI menu items can't right-align the times. The panel uses the `.window` style, where hover submenus aren't available, so a row in the panel opens it on click. "~" before a time means the row has a `last_checked` value.
+Break reminders:
 
-State flows one way: `BreakReminderManager` and `SlackStatusManager` are independent, each the single source of truth for its feature, and the panel reads and writes them directly — there's no separate view model layer.
+- The countdown runs from `anchorDate` or the start of the day's working window, whichever is later. So a mid-day launch counts from "now", and an app left running overnight isn't overdue the moment the window opens.
+- `anchorDate` begins as the launch time and resets only when a break notification fires or the user clicks Reset. Send Test Notification doesn't reset it.
+- The wait after a call only applies if the break came due during the call.
+- Camera and mic use is read from the hardware's "is running" state. It deliberately never captures audio or video, so it needs no permission. Keep it that way: the README promises it. All cameras are checked, but only the default mic.
+- Settings are in `UserDefaults`, except Open at Login. That lives in macOS, so it's re-read when the panel opens.
+
+Slack checks:
+
+- They run all day, from app launch, without the panel being opened. The Enabled switch and working hours only affect break reminders.
+- They stop on sleep, and start again 5 seconds after waking so the network can reconnect. A `beginActivity` assertion stops App Nap delaying the timer, but the Mac can still sleep.
+- A check only counts if both of Slack's requests succeed.
+- If Slack can't be reached or the log can't be written, the panel says so and it retries every minute.
+- If Slack refuses the request, it also sends one notification, and not another until a check has worked again. A relaunch or a new token starts that over.
+- If the token can't be read from the Keychain, no timer runs, and it tries again on wake or relaunch.
+
+Panel and menu:
+
+- The panel uses the `.window` style, where hover submenus aren't available, so Slack Status Logs opens on click. It's an AppKit `NSMenu` because SwiftUI menu items can't right-align the times.
+- In that menu, "~" before a time means the row has a `last_checked` value, so the time is approximate.
+- The build time in the panel is the executable's modification date. Copy the app with `ditto`, which keeps it; `cp -R` doesn't.
 
 ## Slack
 

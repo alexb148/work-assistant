@@ -1,43 +1,44 @@
 # Work Assistant
 
-**A quiet little reminder to get out of your chair — that knows better than to interrupt your meeting.**
+A macOS menu bar app that reminds you to take breaks and, if you use Slack, keeps a log of your status changes.
 
-Work Assistant lives in your Mac's menu bar and nudges you to stand up, stretch and look away from the screen. If you use Slack, it can also remember your status through the day, so you can see when that lunch really ended. That's it. No subscriptions, no dashboards telling you how productive you were today.
+## Features
 
-## Why it's different
+### Break reminders
 
-Most break reminders have one fatal flaw: they go off mid-sentence while you're presenting to twelve people.
+- Reminds you every 30, 45, 60 or 90 minutes.
+- Only runs during the working hours and days you choose.
+- Stays silent while your camera or microphone is in use. If a break comes due during a call, it waits at least a minute after the call ends.
+- Shows a countdown to your next break in the menu.
 
-Work Assistant checks whether your camera or microphone is in use, and stays silent while they are. When your call ends, it waits a full minute before saying anything — because nobody wants a notification the second they stop talking.
+### Slack status log (optional)
 
-## What you get
+- Checks your status, and whether you're active or away, once a minute and records each change.
+- Shows recent changes in the menu, under **Slack Status Logs**.
+- Keeps about a week of history in `~/.work-assistant/slack-status-log.csv`.
+- Can't record changes while your Mac is asleep or the app is closed.
 
-- **Breaks on your schedule** — every 30, 45, 60 or 90 minutes
-- **Working hours only** — set a start and end time, and pick the days it applies to
-- **Meeting-aware** — silent while your camera or mic is live
-- **Out of the way** — no Dock icon, no window, just a menu bar icon and a countdown to your next break
-- **Your Slack status, remembered** — a week's log of your status changes, including active and away, one click away in the menu
-- **Starts with your Mac** — one toggle, and you never think about it again
-
-## Private by design
-
-Work Assistant doesn't ask for camera or microphone permission, and it never could listen or watch even if it wanted to — it only asks macOS whether those devices are switched on. There is no analytics and no telemetry.
-
-The only thing it ever connects to is Slack, and only if you give it a token. It reads your own status and whether you're active or away. It can't read your messages or post anything, and your token is kept in your Mac's Keychain. The log stays on your Mac, in `~/.work-assistant`, and older entries are cleared after a week, though your latest status is always kept.
+The app can also open at login.
 
 ## Install
 
-Run `./build.sh --install` (you'll need Xcode). It builds the app, puts it in your Applications folder and opens it. Run it again any time to update.
+Requires macOS 15.7 or later, and Xcode to build it.
 
-Requires macOS 15.7 or later.
+```bash
+./build.sh --install
+```
 
-### Connect Slack (optional)
+This builds the app, puts it in your Applications folder and opens it. Run it again to update.
+
+### Connect Slack
 
 1. Go to [api.slack.com/apps](https://api.slack.com/apps) and create an app in your workspace.
 2. Under **OAuth & Permissions**, add two **User Token Scopes**: `users.profile:read` and `users:read`.
 3. Install it to your workspace and copy the **User OAuth Token**.
 4. Click **Set Slack Token…** in the Work Assistant menu and paste it in.
 
----
+## Privacy
 
-Free. If it saves your back, tell someone about it.
+- **Camera and microphone:** the app only checks whether they're in use. It never captures audio or video, so it doesn't need permission.
+- **Slack:** it only connects if you add a token. It reads your own status and active/away state, and can't read messages or post anything. The token is kept in your Mac's Keychain.
+- **Your data:** the log stays on your Mac. There are no analytics or telemetry.
