@@ -16,7 +16,7 @@ Work Assistant checks whether your camera or microphone is in use, and stays sil
 - **Working hours only** — set a start and end time, and pick the days it applies to
 - **Meeting-aware** — silent while your camera or mic is live
 - **Out of the way** — no Dock icon, no window, just a menu bar icon and a countdown to your next break
-- **Your Slack status, remembered** — see what Slack is showing for you, and keep a week's log of every change, including active and away
+- **Your Slack status, remembered** — see what Slack is showing for you, and keep a week's log of every change, including active and away. If Slack stops letting it in, it tells you
 - **Starts with your Mac** — one toggle, and you never think about it again
 
 ## Private by design

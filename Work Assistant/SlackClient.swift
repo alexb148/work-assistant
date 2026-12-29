@@ -37,6 +37,7 @@ struct SlackClient {
     /// Slack errors that are temporary faults on its side rather than a problem with the token.
     private static let temporaryErrors: Set<String> = [
         "ratelimited", "internal_error", "fatal_error", "service_unavailable", "request_timeout", "team_added_to_org",
+        "org_login_required",
     ]
 
     /// Throws a `SlackError` unless both requests succeed.
